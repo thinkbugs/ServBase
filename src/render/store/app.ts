@@ -7,7 +7,8 @@ import { MessageError } from '@/util/Element'
 import type { AllAppModule } from '@/core/type'
 import { HostStore } from '@/components/Host/store'
 import type { AppServiceAliasItem } from '@shared/app'
-import { shell, app, dialog } from '@/util/NodeFn'
+import { shell, app } from '@/util/NodeFn'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   DEFAULT_WINDOWS_ELEVATION_METHOD,
   type WindowsElevationMethod
@@ -341,41 +342,30 @@ export const AppStore = defineStore('app', {
         console.log('checkUpdate res: ', res)
         if (res?.data?.app) {
           this.appVersion = reactive(res.data)
-          if (!isAutoCheck || (isAutoCheck && this.appVersion.check > 0)) {
+          if (!isAutoCheck || this.appVersion.check > 0) {
             if (this.appVersion.check > 0) {
-              dialog
-                .showMessageBox({
+              ElMessageBox.confirm(
+                `${I18nT('update.update-available-message')} ${this.appVersion.app} → ${this.appVersion.online}`,
+                I18nT('update.checkForUpdates'),
+                {
                   type: 'info',
-                  title: I18nT('update.checkForUpdates'),
-                  message: I18nT('update.update-available-message'),
-                  buttons: [
-                    I18nT('base.cancel'),
-                    I18nT('update.view-update-log'),
-                    I18nT('update.download-new-version')
-                  ],
-                  cancelId: 0,
-                  defaultId: 1
-                })
-                .then(({ response }) => {
-                  if (response === 1) {
+                  confirmButtonText: I18nT('update.download-new-version'),
+                  cancelButtonText: I18nT('update.view-update-log'),
+                  distinguishCancelAndClose: true
+                }
+              )
+                .then(() => shell.openExternal(this.appVersion.url))
+                .catch((action) => {
+                  if (action === 'cancel') {
                     shell.openExternal('https://github.com/thinkbugs/ServBase/releases')
-                  } else if (response === 2) {
-                    shell.openExternal(this.appVersion.url)
                   }
                 })
             } else {
-              dialog
-                .showMessageBox({
-                  title: I18nT('update.checkForUpdates'),
-                  message: I18nT('update.update-not-available-message')
-                })
-                .catch()
+              ElMessage.success(I18nT('update.update-not-available-message'))
             }
           }
-        } else {
-          if (!isAutoCheck) {
-            MessageError(res?.msg ?? I18nT('base.fail'))
-          }
+        } else if (!isAutoCheck) {
+          MessageError(res?.msg ?? I18nT('base.fail'))
         }
       })
     }
