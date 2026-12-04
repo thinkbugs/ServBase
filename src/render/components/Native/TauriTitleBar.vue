@@ -25,7 +25,7 @@
 
 <script lang="ts" setup>
   import { invokeTauri } from '@/tauri/bridge'
-  import logoUrl from '@/svg/servbase.svg'
+  import logoUrl from '@/assets/servbase.png'
 
   const minimize = () => void invokeTauri('window_minimize')
   const toggleMaximize = () => void invokeTauri('window_toggle_maximize')

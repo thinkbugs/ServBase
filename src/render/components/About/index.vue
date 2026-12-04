@@ -79,13 +79,13 @@
   import { app, shell } from '@/util/NodeFn'
   import IPC from '@/util/IPC'
   import { I18nT } from '@lang/index'
-  import logoUrl from '@/svg/servbase.svg'
+  import logoUrl from '@/assets/servbase.png'
 
   const GITHUB_URL = 'https://github.com/thinkbugs/ServBase'
   const UPSTREAM_URL = 'https://github.com/xpf0000/FlyEnv'
 
   const appStore = AppStore()
-  const version = ref('0.1.0')
+  const version = ref('5.0.0')
   const baseDir = ref('')
 
   const openExternal = (event: Event, url: string) => {

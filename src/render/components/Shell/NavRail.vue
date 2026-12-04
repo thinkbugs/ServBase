@@ -94,7 +94,7 @@
   import { AppModuleTypeList } from '@/core/type'
   import { I18nT } from '@lang/index'
   import { builtInModules, sectionKeyForPath, shellState } from './sections'
-  import logoUrl from '@/svg/servbase.svg'
+  import logoUrl from '@/assets/servbase.png'
 
   const appStore = AppStore()
 
