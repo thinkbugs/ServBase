@@ -85,7 +85,7 @@
   const UPSTREAM_URL = 'https://github.com/xpf0000/FlyEnv'
 
   const appStore = AppStore()
-  const version = ref('5.1.0')
+  const version = ref('5.1.1')
   const baseDir = ref('')
 
   const openExternal = (event: Event, url: string) => {
