@@ -42,3 +42,4 @@ src/helper-go/rsrc_windows_386.syso
 
 # Tauri generated schemas
 /src-tauri/gen/schemas/
+/src-tauri/resources/

@@ -118,14 +118,37 @@ fn sidecar_script() -> PathBuf {
 }
 
 fn spawn_sidecar(app: tauri::AppHandle) -> Result<(ChildStdin, Child), String> {
-    let script = std::env::var("SERVBASE_SIDECAR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| sidecar_script());
-    if !script.exists() {
-        return Err(format!("sidecar script not found: {}", script.display()));
+    let mut cmd;
+    if cfg!(debug_assertions) {
+        let script = std::env::var("SERVBASE_SIDECAR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| sidecar_script());
+        if !script.exists() {
+            return Err(format!("sidecar script not found: {}", script.display()));
+        }
+        cmd = Command::new("node");
+        cmd.arg(&script);
+    } else {
+        let resources = app
+            .path()
+            .resource_dir()
+            .map_err(|e| format!("resolve resource dir failed: {e}"))?;
+        let node = if cfg!(windows) {
+            resources.join("runtime/node.exe")
+        } else {
+            PathBuf::from("node")
+        };
+        let script = resources.join("runtime/sidecar.cjs");
+        if !script.exists() {
+            return Err(format!("sidecar script not found: {}", script.display()));
+        }
+        cmd = Command::new(node);
+        cmd.arg(&script)
+            .env("SERVBASE_ROOT", resources.join("app"))
+            .env("SERVBASE_STATIC", resources.join("app/dist/electron/static"))
+            .env("NODE_ENV", "production");
     }
-    let mut cmd = Command::new("node");
-    cmd.arg(&script)
+    cmd.env("SERVBASE_VERSION", app.package_info().version.to_string())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());

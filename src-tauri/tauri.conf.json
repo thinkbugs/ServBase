@@ -32,6 +32,11 @@
     "icon": [
       "icons/icon.ico",
       "icons/icon.png"
-    ]
+    ],
+    "resources": {
+      "resources/runtime/": "runtime/",
+      "resources/app/": "app/",
+      "resources/helper/": "helper/"
+    }
   }
 }
