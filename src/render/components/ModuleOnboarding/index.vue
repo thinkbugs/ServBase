@@ -96,6 +96,7 @@
   import { I18nT } from '@lang/index'
   import type { AllAppModule } from '@/core/type'
   import { AppStore } from '@/store/app'
+  import { AppModules } from '@/core/AppModules'
   import { MessageError } from '@/util/Element'
   import { app } from '@/util/NodeFn'
   import phpIcon from '@/svg/php-raw.svg?raw'
@@ -124,7 +125,18 @@
   }>()
 
   const appStore = AppStore()
-  const selected = ref<ModuleStackPresetId[]>(['php'])
+  const selected = ref<ModuleStackPresetId[]>(MODULE_STACK_PRESETS.map((preset) => preset.id))
+
+  const DEFAULT_OFF_MODULE_TYPES = new Set(['containerRuntime', 'serviceGovernance'])
+  const defaultOffFlags = new Set(
+    AppModules.filter((item) => item.moduleType && DEFAULT_OFF_MODULE_TYPES.has(item.moduleType)).map(
+      (item) => item.typeFlag
+    )
+  )
+  const withDefaultOff = (visibility: ModuleVisibilityMap): ModuleVisibilityMap => {
+    for (const flag of defaultOffFlags) visibility[flag] = false
+    return visibility
+  }
   const saving = ref(false)
 
   const presetIcons = {
@@ -161,7 +173,9 @@
 
   const currentVisibility = computed(() => appStore.config.setup.common.showItem)
   const previewVisibility = computed(() =>
-    buildPresetVisibility(currentVisibility.value, props.supportedFlags, selected.value)
+    withDefaultOff(
+      buildPresetVisibility(currentVisibility.value, props.supportedFlags, selected.value)
+    )
   )
   const selectedModuleCount = computed(
     () => props.supportedFlags.filter((flag) => previewVisibility.value[flag] !== false).length
@@ -198,7 +212,9 @@
   const apply = () =>
     run(
       'main',
-      buildPresetVisibility(currentVisibility.value, props.supportedFlags, selected.value)
+      withDefaultOff(
+        buildPresetVisibility(currentVisibility.value, props.supportedFlags, selected.value)
+      )
     )
 
   const showAll = () => run('main', buildAllVisible(currentVisibility.value, props.supportedFlags))

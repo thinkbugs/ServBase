@@ -1,5 +1,17 @@
 <template>
   <div class="app-ai-chat-main">
+    <div class="quick-actions">
+      <span class="quick-actions__label">快捷配置</span>
+      <el-button
+        v-for="action in quickActions"
+        :key="action.txt"
+        size="small"
+        round
+        @click="dispatchQuick(action.txt)"
+      >
+        {{ action.label }}
+      </el-button>
+    </div>
     <template v-for="(item, _index) in chatList" :key="_index">
       <div class="cell" :class="{ [item.user]: true }">
         <div class="icon">
@@ -28,6 +40,8 @@
 <script lang="ts" setup>
   import { computed, watch, ref, nextTick } from 'vue'
   import { AIStore } from '@/components/AI/store'
+  import { AppStore } from '@/store/app'
+  import { ServiceAIKeys } from '@/components/AI/serviceKeys'
   import { User } from '@element-plus/icons-vue'
   import ChooseSiteRoot from './Plant/chooseSiteRoot.vue'
   import SiteAccessIssues from './Plant/siteAccessIssues.vue'
@@ -46,6 +60,25 @@
 
   const bottom = ref()
   const aiStore = AIStore()
+  const appStore = AppStore()
+
+  const quickActions = computed(() => {
+    const zh = appStore.config.setup.lang === 'zh'
+    const services = ServiceAIKeys(zh ? 'zh' : 'en').filter((item) =>
+      ['nginx', 'php', 'mysql', 'redis', 'mongodb', 'node'].includes(item.module)
+    )
+    return [
+      {
+        label: zh ? '创建站点' : 'Create Site',
+        txt: zh ? '创建站点' : 'Creating a Site'
+      },
+      ...services.map((item) => ({ label: item.txt, txt: item.txt }))
+    ]
+  })
+
+  const dispatchQuick = (txt: string) => {
+    window.dispatchEvent(new CustomEvent('servbase-ai-quick', { detail: txt }))
+  }
   const chatList = computed(() => {
     return aiStore.chatList
   })
@@ -65,3 +98,19 @@
     }
   )
 </script>
+
+<style scoped>
+  .quick-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .quick-actions__label {
+    font-size: 12px;
+    color: var(--sb-text-3);
+    margin-right: 2px;
+  }
+</style>

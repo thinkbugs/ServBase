@@ -27,7 +27,7 @@
       <ModuleVM v-else-if="store.tab === 'module'" />
       <Plugins v-else-if="store.tab === 'plugins'" />
       <UIConfig v-else-if="store.tab === 'editor'"></UIConfig>
-      <Licenses v-else-if="store.tab === 'licenses'" />
+      <AIModels v-else-if="store.tab === 'ai'" />
       <About v-else-if="store.tab === 'about'" />
     </div>
   </div>
@@ -37,9 +37,9 @@
   import { computed } from 'vue'
   import Common from './Common.vue'
   import UIConfig from './UIConfig/index.vue'
+  import AIModels from './AIModels/index.vue'
   import { I18nT } from '@lang/index'
   import { SetupStore } from '@/components/Setup/store'
-  import Licenses from './Licenses/index.vue'
   import About from './About/index.vue'
   import ModuleVM from './Module/index.vue'
   import Plugins from './Plugins/index.vue'
@@ -61,8 +61,8 @@
         label: 'UI'
       },
       {
-        value: 'licenses',
-        label: I18nT('setup.Licenses')
+        value: 'ai',
+        label: 'AI模型'
       },
       {
         value: 'about',

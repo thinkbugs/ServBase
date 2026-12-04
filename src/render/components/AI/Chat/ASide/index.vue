@@ -6,23 +6,35 @@
     <div class="h-full overflow-hidden bg-white dark:bg-slate-900">
       <el-scrollbar>
         <div class="w-full flex flex-col p-2 pt-4 gap-3">
-          <template v-if="AISetup.tab === 'flyenv'">
-            <el-button round type="primary">FlyEnv</el-button>
-          </template>
-          <template v-else>
-            <el-button round @click.stop="toChat(undefined)">FlyEnv</el-button>
-          </template>
-          <div
-            class="pb-1 pl-1 text-sm mb-3 flex items-center justify-between mt-5 text-zinc-600 dark:text-gray-300 border-b border-zinc-200 dark:border-zinc-700"
-          >
-            <span> Ollama </span>
-            <div class="flex justify-center items-center">
-              <el-button link @click.stop="toOllamaSetup">
-                <Setting class="w-5 h-5" />
-              </el-button>
-              <el-button type="primary" link @click.stop="startNewChat">
-                <yb-icon class="w-5 h-5" :svg="import('@/svg/chat-new.svg?raw')" />
-              </el-button>
+          <div class="ai-side-top">
+            <template v-if="AISetup.tab === 'flyenv'">
+              <el-button round type="primary">ServBase</el-button>
+            </template>
+            <template v-else>
+              <el-button round @click.stop="toChat(undefined)">ServBase</el-button>
+            </template>
+            <el-button link class="ai-side-top__new" title="新对话" @click.stop="startNewChat">
+              <yb-icon class="w-5 h-5" :svg="import('@/svg/chat-new.svg?raw')" />
+            </el-button>
+          </div>
+
+          <div v-if="AISetup.providers.length" class="provider-section">
+            <div class="provider-section__list">
+              <div
+                v-for="provider in AISetup.providers"
+                :key="provider.id"
+                class="provider-section__item"
+                @click.stop="startProviderChat(provider)"
+              >
+                <span class="name">{{ provider.name }}</span>
+                <span class="model">{{ provider.model }}</span>
+                <yb-icon
+                  class="chat-icon"
+                  :svg="import('@/svg/chat-new.svg?raw')"
+                  width="14"
+                  height="14"
+                />
+              </div>
             </div>
           </div>
           <div class="px-2 dark:text-[#ffffffb2]">
@@ -82,12 +94,19 @@
 <script lang="ts" setup>
   import { ref } from 'vue'
   import { AISetup, Setup } from '@/components/AI/setup'
-  import { CopyDocument, Delete, Edit, Setting } from '@element-plus/icons-vue'
+  import { CopyDocument, Delete, Edit } from '@element-plus/icons-vue'
   import { I18nT } from '@lang/index'
 
   const aside = ref<HTMLElement>()
 
-  const { toChat, delChat, copyChat, editChat, startNewChat, toOllamaSetup } = Setup()
+  const {
+    toChat,
+    delChat,
+    copyChat,
+    editChat,
+    startNewChat,
+    startProviderChat
+  } = Setup()
 </script>
 <style lang="scss">
   .app-popper-z-99999 {
@@ -209,6 +228,90 @@
       --dsr-side-bg-rgb: 30, 41, 59;
       --dsr-side-bg: rgb(30 41 59 / var(--tw-bg-opacity, 1));
       --dsr-side-hover-bg-rgb: 71, 85, 105;
+    }
+  }
+
+  .provider-section {
+    margin-top: 4px;
+    margin-bottom: 8px;
+  }
+
+  .provider-section__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 4px 6px;
+    font-size: 13px;
+    color: var(--sb-text-2);
+    border-bottom: 1px solid var(--sb-border);
+    margin-bottom: 6px;
+  }
+
+  .provider-section__list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .provider-section__item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    color: var(--sb-text);
+    transition: background 0.12s ease;
+
+    &:hover {
+      background: var(--sb-bg);
+
+      .chat-icon {
+        color: var(--sb-accent);
+      }
+    }
+
+    .name {
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .model {
+      flex: 1;
+      min-width: 0;
+      font-size: 11px;
+      color: var(--sb-text-3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chat-icon {
+      color: var(--sb-text-3);
+      flex-shrink: 0;
+    }
+  }
+
+  .provider-section__hint {
+    font-size: 11px;
+    color: var(--sb-text-3);
+  }
+
+  .provider-section__empty {
+    padding: 6px 6px 2px;
+    font-size: 11px;
+    color: var(--sb-text-3);
+  }
+
+  .ai-side-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 2px;
+
+    .ai-side-top__new {
+      color: var(--sb-accent);
     }
   }
 </style>

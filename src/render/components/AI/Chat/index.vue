@@ -45,7 +45,7 @@
 
 <script lang="ts" setup>
   import { AIStore } from '../store'
-  import { ref, computed } from 'vue'
+  import { ref, computed, watch } from 'vue'
   import Tool from './tool.vue'
   import Main from './Main/index.vue'
   import ASideVM from './ASide/index.vue'
@@ -66,6 +66,14 @@
       AISetup.aiShow = v
     }
   })
+
+  const closeWatch = AIStore()
+  watch(
+    () => closeWatch.closeTick,
+    () => {
+      currentShow.value = false
+    }
+  )
 
   const currentChat = computed(() => {
     return AISetup.modelChatList?.find((f) => f.id === AISetup.tab)

@@ -6,16 +6,22 @@ interface State {
   show: boolean
   chatList: Array<AIChatItem>
   currentTask?: BaseTask
+  closeTick: number
 }
 
 const state: State = {
   show: false,
   chatList: [],
-  currentTask: undefined
+  currentTask: undefined,
+  closeTick: 0
 }
 
 export const AIStore = defineStore('ai', {
   state: (): State => state,
   getters: {},
-  actions: {}
+  actions: {
+    requestClose() {
+      this.closeTick += 1
+    }
+  }
 })

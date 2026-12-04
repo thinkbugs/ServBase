@@ -86,8 +86,17 @@ export const buildPresetVisibility = (
 ): ModuleVisibilityMap => {
   const next = { ...current }
   const enabled = collectPresetFlags(selected)
+  const presetFlags = new Set(MODULE_STACK_PRESETS.flatMap((preset) => preset.modules))
 
-  for (const flag of supported) next[flag] = enabled.has(flag)
+  for (const flag of supported) {
+    if ((MODULE_ONBOARDING_FOUNDATION_FLAGS as readonly string[]).includes(flag)) {
+      next[flag] = true
+      continue
+    }
+    // 非技术栈预设覆盖的模块（DNS/FTP/邮件/搜索/AI 等）保持默认可见，不随预设被隐藏。
+    if (!presetFlags.has(flag)) continue
+    next[flag] = enabled.has(flag)
+  }
 
   return next
 }

@@ -160,7 +160,9 @@
                 >
                   <Box class="w-10 h-10" />
                 </div>
-                <div class="mt-5 text-base font-semibold">{{ I18nT('setup.pluginsEmpty') }}</div>
+                <div class="mt-5 text-base font-semibold">{{
+                  I18nT('setup.pluginsEmptyInstalled')
+                }}</div>
                 <div class="mt-1.5 text-[13px] opacity-50">{{
                   I18nT('setup.pluginsDescription')
                 }}</div>

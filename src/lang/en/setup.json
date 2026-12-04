@@ -41,6 +41,7 @@
   "pluginsReinstall": "Reinstall",
   "pluginsUninstall": "Uninstall",
   "pluginsEmpty": "No plugins available",
+  "pluginsEmptyInstalled": "No plugins installed yet",
   "pluginsNoSources": "No third-party sources added",
   "pluginsAddSource": "Add source",
   "pluginsSourcePlaceholder": "https://example.com/registry.json",

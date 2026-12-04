@@ -92,6 +92,17 @@
       </ul>
       <el-scrollbar>
         <ul class="menu top-menu" @mouseover="onMenuMouseOver" @mouseleave="onMenuMouseLeave">
+          <li
+            :class="'non-draggable' + (currentPage === '/overview' ? ' active' : '')"
+            @click="nav('/overview')"
+          >
+            <div class="left">
+              <div class="icon-block">
+                <yb-icon :svg="import('@/svg/overview.svg?raw')" width="30" height="30" />
+              </div>
+              <span class="title">总览</span>
+            </div>
+          </li>
           <template v-for="(item, _index) in allModule" :key="_index">
             <div
               :style="
@@ -398,7 +409,7 @@
 
   const isRouteCurrent = computed(() => {
     const current = appStore.currentPage
-    if (current === '/setup') {
+    if (current === '/setup' || current === '/overview' || current === '/') {
       return true
     }
     const find = allModule.value

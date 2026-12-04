@@ -1,5 +1,6 @@
 <template>
-  <TitleBar />
+  <TauriTitleBar v-if="isTauriShell" />
+  <TitleBar v-else />
   <VueSvg />
   <ModuleOnboarding
     v-if="showModuleOnboarding"
@@ -11,8 +12,11 @@
 </template>
 
 <script lang="ts" setup>
-  import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+  import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+  import { useRoute } from 'vue-router'
   import TitleBar from './components/Native/TitleBar.vue'
+  import TauriTitleBar from './components/Native/TauriTitleBar.vue'
+  import { isTauri } from './tauri/bridge'
   import IPC from '@/util/IPC'
   import { AppStore } from '@/store/app'
   import { BrewStore } from '@/store/brew'
@@ -40,8 +44,19 @@
   ;(globalThis as any).__FLYENV_PLUGIN_APP_STORE__ = AppStore
   ;(globalThis as any).__FLYENV_PLUGIN_BREW_STORE__ = BrewStore
 
+  const isTauriShell = isTauri()
   const appStore = AppStore()
   const brewStore = BrewStore()
+
+  const route = useRoute()
+  watch(
+    () => route.path,
+    (path) => {
+      // 初始 `/` 由路由重定向到总览；不要把临时路径写进侧栏状态。
+      if (path && path !== '/') appStore.currentPage = path
+    },
+    { immediate: true }
+  )
 
   const showItem = computed(() => {
     return appStore.config.setup.common.showItem

@@ -41,6 +41,7 @@
   "pluginsReinstall": "重新安装",
   "pluginsUninstall": "卸载",
   "pluginsEmpty": "暂无可用插件",
+  "pluginsEmptyInstalled": "暂无已安装插件",
   "pluginsNoSources": "尚未添加第三方源",
   "pluginsAddSource": "添加源",
   "pluginsSourcePlaceholder": "https://example.com/registry.json",

@@ -19,6 +19,9 @@
   import { AIStore } from '@/components/AI/store'
   import { CreateSiteTest } from '@/components/AI/Task/CreateSiteTest'
   import { AIKeys, AIKeysEN } from '@/components/AI/key'
+  import { ServiceAIKeys } from '@/components/AI/serviceKeys'
+  import { AISetup } from '@/components/AI/setup'
+  import Router from '@/router'
   import { CreateSite } from '@/components/AI/Task/CreateSite'
   import { SiteAccessIssues } from '@/components/AI/Task/SiteAccessIssues'
   import { NginxStartFail } from '@/components/AI/Task/NginxStartFail'
@@ -55,8 +58,13 @@
 
   const FenciDict: { [k: string]: Array<string> } = {}
 
+  const allKeys = () => [
+    ...(appStore.config.setup.lang === 'zh' ? AIKeys() : AIKeysEN()),
+    ...ServiceAIKeys(appStore.config.setup.lang)
+  ]
+
   const querySearch = (queryString: string, cb: any) => {
-    const ALLKeys = appStore.config.setup.lang === 'zh' ? AIKeys() : AIKeysEN()
+    const ALLKeys = allKeys()
     const find = ALLKeys.find((a) => a.txt === queryString.trim())
     if (find) {
       cb([
@@ -106,7 +114,7 @@
   }
 
   const checkContent = (v: string) => {
-    const ALLKeys = appStore.config.setup.lang === 'zh' ? AIKeys() : AIKeysEN()
+    const ALLKeys = allKeys()
     const find = ALLKeys.find((a) => a.txt === v)
     if (find?.task === 'StopTask' && aiStore?.currentTask) {
       aiStore.currentTask.state = 'failed'
@@ -126,6 +134,21 @@
     }
     if (aiStore?.currentTask?.state === 'waitInput') {
       aiStore?.currentTask?.next(v)
+      return
+    }
+    if (find && (find as any).task === 'OpenService') {
+      const module = (find as any).module as string
+      const label = (find as any).label as string
+      const zh = appStore.config.setup.lang === 'zh'
+      aiStore.chatList.push({
+        user: 'ai',
+        content: zh
+          ? `正在打开「${label}」配置页，可进行版本安装、启停服务与参数配置。`
+          : `Opening the ${label} configuration page: versions, service start/stop and settings.`
+      })
+      AISetup.aiShow = false
+      aiStore.requestClose()
+      Router.push({ path: `/${module}` }).then().catch()
       return
     }
     if (find) {
@@ -196,6 +219,21 @@
     return
   }
 
+  const executeText = (text: string) => {
+    const value = text.trim()
+    if (!value) return
+    aiStore.chatList.push({
+      user: 'user',
+      content: value
+    })
+    content.value = ''
+    checkContent(value)
+  }
+
+  const onQuickAction = (event: Event) => {
+    executeText((event as CustomEvent<string>).detail)
+  }
+
   const keyEvent = (e: KeyboardEvent) => {
     if (e.key === 'Enter') {
       if (e.altKey || e.ctrlKey || e.metaKey) {
@@ -204,14 +242,7 @@
         e?.stopPropagation?.()
         e?.preventDefault?.()
         const value = content.value.trim()
-        if (value) {
-          aiStore.chatList.push({
-            user: 'user',
-            content: value
-          })
-          content.value = ''
-          checkContent(value)
-        }
+        if (value) executeText(value)
       }
     }
   }
@@ -223,11 +254,13 @@
   }
 
   onMounted(() => {
+    window.addEventListener('servbase-ai-quick', onQuickAction as any)
     const dom: HTMLElement = input?.value as any
     const textarea: HTMLTextAreaElement = dom?.querySelector('input') as any
     textarea?.addEventListener('keydown', keyEvent)
   })
   onBeforeUnmount(() => {
+    window.removeEventListener('servbase-ai-quick', onQuickAction as any)
     const dom: HTMLElement = input?.value as any
     const textarea: HTMLTextAreaElement = dom?.querySelector('input') as any
     textarea?.removeEventListener('keydown', keyEvent)

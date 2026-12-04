@@ -325,13 +325,10 @@
     EditVM = res.default
   })
   const toAdd = () => {
-    if (HostStore.tab === 'php') {
-      AsyncComponentShow(EditVM).then()
-    } else if (HostStore.tab === 'tomcat') {
-      import('./Tomcat/Edit.vue').then((res) => {
-        AsyncComponentShow(res.default).then()
-      })
-    }
+    import('./siteSelection').then(({ startDraft, defaultHost }) => {
+      startDraft(defaultHost())
+      Router.push('/hosts').then().catch()
+    })
   }
   const toLicense = () => {
     setupStore.tab = 'licenses'

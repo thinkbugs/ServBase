@@ -3,6 +3,8 @@ import { uuid } from '@/util/Index'
 import { I18nT } from '@lang/index'
 import type { PromptItem } from '@/components/AI/Prompt/setup'
 import { AIOllama } from '@/components/AI/AIOllama'
+import { AIProvider } from '@/components/AI/AIProvider'
+import type { AIProviderConfig } from '@/components/AI/providers'
 import { AsyncComponentShow } from '@/util/AsyncComponent'
 import localForage from 'localforage'
 import { SetupStore } from '@/components/Setup/store'
@@ -25,7 +27,7 @@ export type ChatItem = {
   tool_calls?: ToolCallItem[]
 }
 
-export type ModelChatItem = AIOllama
+export type ModelChatItem = AIOllama | AIProvider
 
 export type OllamaServerSetup = {
   url: string
@@ -47,6 +49,7 @@ export const AISetup = reactive<{
   tab: string
   trialStartTime: number
   ollamaServer: OllamaServerSetup
+  providers: AIProviderConfig[]
   modelChatList: ModelChatItem[]
   content: string
   isComposing: boolean
@@ -63,6 +66,7 @@ export const AISetup = reactive<{
     url: '',
     model: ''
   },
+  providers: [],
   modelChatList: [],
   content: '',
   isComposing: false,
@@ -88,8 +92,15 @@ export const AISetup = reactive<{
         if (res && res?.ollamaServer) {
           AISetup.ollamaServer = reactive(res.ollamaServer)
         }
+        if (res && res?.providers) {
+          AISetup.providers = reactive(res.providers.map((p: any) => ({ ...p })))
+        }
         if (res && res?.modelChatList) {
-          AISetup.modelChatList = reactive(res.modelChatList.map((m: any) => new AIOllama(m)))
+          AISetup.modelChatList = reactive(
+            res.modelChatList.map((m: any) =>
+              m?.kind === 'provider' ? new AIProvider(m) : new AIOllama(m)
+            )
+          )
         }
       })
       .catch()
@@ -103,6 +114,7 @@ export const AISetup = reactive<{
             tab: AISetup.tab,
             trialStartTime: AISetup.trialStartTime,
             ollamaServer: AISetup.ollamaServer,
+            providers: AISetup.providers,
             modelChatList: AISetup.modelChatList
           })
         )
@@ -126,33 +138,6 @@ export const Setup = () => {
   const setupStore = SetupStore()
 
   const startNewChat = () => {
-    if (!setupStore.isActive) {
-      const showTips = () => {
-        const time = Math.round(new Date().getTime() / 1000)
-        localForage.setItem('flyenv-ai-start-try-time', time).then().catch()
-        AISetup.trialStartTime = time
-        AISetup.save()
-        ElMessageBox.alert(I18nT('ai.noLiencesTips'), I18nT('ai.alert'), {
-          confirmButtonText: I18nT('base.confirm')
-        })
-          .then()
-          .catch()
-      }
-      localForage
-        .getItem('flyenv-ai-start-try-time')
-        .then((res: number) => {
-          console.log('flyenv-ai-start-try-time: ', res)
-          if (res) {
-            AISetup.trialStartTime = res
-            AISetup.save()
-          } else {
-            showTips()
-          }
-        })
-        .catch(() => {
-          showTips()
-        })
-    }
     const id = uuid()
     const item = reactive(
       new AIOllama({
@@ -200,7 +185,7 @@ export const Setup = () => {
       const chatItem = list[index]
       const obj = JSON.parse(JSON.stringify(chatItem))
       obj.id = uuid()
-      const copy = reactive(new AIOllama(obj))
+      const copy = reactive(obj?.kind === 'provider' ? new AIProvider(obj) : new AIOllama(obj))
       list.splice(index + 1, 0, copy as any)
     }
     AISetup.save()
@@ -219,14 +204,25 @@ export const Setup = () => {
     })
   }
 
-  let OllamaSetupVM: any
-  import('./OllamaSetup/index.vue').then((res) => {
-    OllamaSetupVM = res.default
-  })
-  const toOllamaSetup = () => {
-    AsyncComponentShow(OllamaSetupVM).then(() => {
-      AISetup.save()
-    })
+  const startProviderChat = (provider: AIProviderConfig) => {
+    const id = uuid()
+    const item = reactive(
+      new AIProvider({
+        id,
+        kind: 'provider',
+        providerId: provider.id,
+        providerName: provider.name,
+        baseUrl: provider.baseUrl,
+        apiKey: provider.apiKey,
+        model: provider.model,
+        title: `${provider.name}${provider.model ? ` · ${provider.model}` : ''}`,
+        prompt: I18nT('prompt.default'),
+        chatList: []
+      })
+    )
+    AISetup.modelChatList.unshift(item as any)
+    AISetup.tab = id
+    AISetup.save()
   }
 
   return {
@@ -235,6 +231,6 @@ export const Setup = () => {
     delChat,
     copyChat,
     editChat,
-    toOllamaSetup
+    startProviderChat
   }
 }

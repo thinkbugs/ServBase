@@ -35,3 +35,10 @@ package-lock.json
 src/helper-go/rsrc_windows_amd64.syso
 src/helper-go/rsrc_windows_386.syso
 .tmp_video_tools
+
+# ServBase Tauri
+/src-tauri/target/
+/sidecar/dist/
+
+# Tauri generated schemas
+/src-tauri/gen/schemas/

@@ -4,9 +4,11 @@ type IPCCallback = (...args: any) => void
 
 class IPC {
   listens: { [key: string]: IPCCallback }
+  private pending: { [key: string]: any[][] }
 
   constructor() {
     this.listens = {}
+    this.pending = {}
     window.FlyEnvNodeAPI.ipcReceiveFromMain(
       (e: any, command: string, key: string, ...args: any) => {
         // Sensitivity belongs to the request identity, including late/duplicate
@@ -21,9 +23,23 @@ class IPC {
           this.listens[key](key, ...args)
         } else if (this.listens[command]) {
           this.listens[command](command, ...args)
+        } else {
+          // 早到消息（如 Tauri 启动阶段的 APP-Ready-To-Show）先入队，注册监听后回放。
+          const queue = (this.pending[key] ??= [])
+          queue.push([key, ...args])
+          if (queue.length > 200) queue.shift()
         }
       }
     )
+  }
+
+  private flush(key: string) {
+    const queue = this.pending[key]
+    if (!queue) return
+    delete this.pending[key]
+    for (const args of queue) {
+      this.listens[key]?.(...args)
+    }
   }
 
   /**
@@ -41,6 +57,7 @@ class IPC {
       key,
       then: (callback: IPCCallback) => {
         this.listens[key] = callback
+        this.flush(key)
       }
     }
   }
@@ -54,6 +71,7 @@ class IPC {
     return {
       then: (callback: IPCCallback) => {
         this.listens[command] = callback
+        this.flush(command)
       }
     }
   }

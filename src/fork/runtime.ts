@@ -41,8 +41,23 @@ import {
 
 const parentPort = process.parentPort
 // fork 仅安装 IPC provider，Helper/UAC 选择和跨服务串行化都归 main。
-const windowsPrivilegeClient = parentPort
-  ? new WindowsPrivilegeClient((message) => parentPort.postMessage(message))
+// 纯 Node（child_process.fork）没有 parentPort：仍通过 process.send 安装权限 provider，
+// 业务命令继续由原生 message 事件分发，避免重复 emit。
+const nodeParentSend =
+  !parentPort && typeof process.send === 'function'
+    ? (message: unknown) => {
+        try {
+          process.send?.(message)
+        } catch {
+          /* ignore */
+        }
+      }
+    : undefined
+const privilegeSend = parentPort
+  ? (message: unknown) => parentPort.postMessage(message)
+  : nodeParentSend
+const windowsPrivilegeClient = privilegeSend
+  ? new WindowsPrivilegeClient(privilegeSend)
   : undefined
 if (windowsPrivilegeClient) setWindowsPrivilegeProvider(windowsPrivilegeClient)
 const stopProcessListClient = parentPort
@@ -128,6 +143,8 @@ let pluginWorker: PluginWorkerRuntime | undefined
 
 // 业务 dispatcher 继续使用 Node message 事件；上面的 parentPort 兼容层只负责转发。
 process.on('message', function (args: any) {
+  // Node IPC 模式下权限响应/快照直接到达这里；先交给 provider，命中则不进入业务。
+  if (windowsPrivilegeClient?.handleMessage(args)) return
   if (args?.type === 'plugin-worker-initialize') {
     if (pluginWorker) return
     pluginWorker = new PluginWorkerRuntime()

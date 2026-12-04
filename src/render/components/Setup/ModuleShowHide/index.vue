@@ -1,6 +1,6 @@
 <template>
   <div
-    class="relative flex justify-center items-center py-5 bg-[#33445526] w-full rounded-md dark:bg-[#32364A]"
+    class="module-show-card relative flex justify-between items-center gap-3 py-3 px-4 w-full"
   >
     <div class="flex items-center">
       <div class="w-[130px] flex items-center gap-1">

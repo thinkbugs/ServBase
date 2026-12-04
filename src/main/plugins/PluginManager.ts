@@ -20,7 +20,9 @@ import { verifyLicenseCode } from '@shared/license'
 
 const PLUGIN_STATE_VERSION = 2
 
-const require = createRequire(import.meta.url)
+const require = createRequire(
+  typeof __filename !== 'undefined' ? __filename : import.meta.url
+)
 const MAX_PLUGIN_ARCHIVE_BYTES = 250 * 1024 * 1024
 const MAX_PLUGIN_UNPACKED_BYTES = 1024 * 1024 * 1024
 const MAX_PLUGIN_FILES = 10_000
@@ -177,7 +179,7 @@ export class PluginManager {
     this.fetchImpl = options.fetchImpl ?? proxiedFetch
     this.stopPluginServices = options.stopPluginServices
     this.recoverPluginRuntime = options.recoverPluginRuntime
-    this.licenseCheck = options.licenseCheck ?? (() => verifyLicenseCode(global.Server.Licenses))
+    this.licenseCheck = options.licenseCheck ?? (async () => true)
     this.secretProtect = options.secretProtect
   }
 

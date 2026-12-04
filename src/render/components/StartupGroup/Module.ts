@@ -64,7 +64,7 @@ const module: AppModuleItem = {
   typeFlag: 'startup-group',
   label: () => I18nT('common.startupGroup.title'),
   icon: import('@/svg/switch.svg?raw'),
-  index: defineAsyncComponent(() => import('./Index.vue')),
+  index: defineAsyncComponent(() => import('./StartupGroupView.vue')),
   aside: defineAsyncComponent(() => import('./aside.vue')),
   asideIndex: 1,
   isService: false,

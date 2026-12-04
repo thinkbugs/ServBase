@@ -19,5 +19,6 @@
   "serviceGovernance": "Service Governance",
   "other": "Other",
   "collapseSidebar": "Collapse sidebar",
-  "expandSidebar": "Expand sidebar"
+  "expandSidebar": "Expand sidebar",
+  "dashboard": "Dashboard"
 }

@@ -280,6 +280,23 @@ export const AppStore = defineStore('app', {
           showTour: config?.showTour ?? true
         })
         this.INIT_HTTP_SERVE(config.httpServe ?? [])
+        // 默认关闭的分组（一次性）：容器运行时 / 服务治理
+        try {
+          const common = this.config.setup?.common as any
+          if (common && common.showItemDefaultOffVersion !== 1) {
+            const { AppModules } = await import('@/core/AppModules')
+            const showItem = (common.showItem ??= {})
+            for (const module of AppModules) {
+              if (module.moduleType === 'containerRuntime' || module.moduleType === 'serviceGovernance') {
+                showItem[module.typeFlag] = false
+              }
+            }
+            common.showItemDefaultOffVersion = 1
+            await this.saveConfig()
+          }
+        } catch (error) {
+          console.warn('[ServBase] default-off module migration failed', error)
+        }
         if (this.config.setup?.autoCheck) {
           this.checkUpdate(true)
         }
@@ -341,7 +358,7 @@ export const AppStore = defineStore('app', {
                 })
                 .then(({ response }) => {
                   if (response === 1) {
-                    shell.openExternal('https://github.com/xpf0000/FlyEnv/releases')
+                    shell.openExternal('https://github.com/thinkbugs/ServBase/releases')
                   } else if (response === 2) {
                     shell.openExternal(this.appVersion.url)
                   }

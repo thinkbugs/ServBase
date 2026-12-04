@@ -8,8 +8,16 @@ const routes = [
     path: '/',
     name: 'main',
     component: Main,
-    redirect: '/startup-group',
+    redirect: '/overview',
     children: [
+      {
+        path: '/overview',
+        component: () => import('@/components/Overview/Index.vue')
+      },
+      {
+        path: '/hosts-legacy',
+        component: () => import('@/components/Host/Index.vue')
+      },
       {
         path: '/setup',
         component: () => import('@/components/Setup/Index.vue')

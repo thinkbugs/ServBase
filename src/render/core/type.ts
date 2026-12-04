@@ -23,20 +23,20 @@ export type AllAppModuleType = keyof typeof AppModuleTypeEnum
 export const AppModuleTypeList: AllAppModuleType[] = [
   'console',
   'site',
-  'aiCoding',
-  'ai',
-  'containerRuntime',
-  'networkTunnel',
   'webServer',
   'language',
   'dataBaseServer',
-  'cacheAndQueue',
-  'serviceGovernance',
+  'ftpServer',
   'emailServer',
   'dnsServer',
-  'ftpServer',
+  'cacheAndQueue',
   'searchEngine',
   'objectStorage',
+  'ai',
+  'aiCoding',
+  'networkTunnel',
+  'containerRuntime',
+  'serviceGovernance',
   'other'
 ]
 
