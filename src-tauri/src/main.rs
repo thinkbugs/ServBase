@@ -150,7 +150,7 @@ fn spawn_sidecar(app: tauri::AppHandle) -> Result<(ChildStdin, Child), String> {
         } else {
             PathBuf::from("node")
         };
-        let script = resources.join("runtime/sidecar.cjs");
+        let script = resources.join("app/sidecar.cjs");
         if !script.exists() {
             return Err(format!("sidecar script not found: {}", script.display()));
         }

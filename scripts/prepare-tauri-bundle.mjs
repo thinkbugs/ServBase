@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 
 const root = resolve('.')
@@ -23,8 +23,16 @@ mkdirSync(runtimeDir, { recursive: true })
 mkdirSync(join(appDir, 'dist/electron'), { recursive: true })
 mkdirSync(helperDir, { recursive: true })
 
-cpSync(join(root, 'sidecar/dist/sidecar.cjs'), join(runtimeDir, 'sidecar.cjs'))
+cpSync(join(root, 'sidecar/dist/sidecar.cjs'), join(appDir, 'sidecar.cjs'))
 cpSync(process.execPath, join(runtimeDir, 'node.exe'))
+const tauriConfig = JSON.parse(readFileSync(join(root, 'src-tauri/tauri.conf.json'), 'utf8'))
+const appPackage = {
+  name: 'servbase-sidecar',
+  productName: 'ServBase',
+  version: tauriConfig.version ?? '0.1.0',
+  private: true
+}
+writeFileSync(join(appDir, 'package.json'), `${JSON.stringify(appPackage, null, 2)}\n`)
 
 cpSync(join(root, 'dist/electron/fork.mjs'), join(appDir, 'dist/electron/fork.mjs'))
 cpSync(join(root, 'dist/electron/fork-chunks'), join(appDir, 'dist/electron/fork-chunks'), {
