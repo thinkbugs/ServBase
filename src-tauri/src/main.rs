@@ -117,6 +117,17 @@ fn sidecar_script() -> PathBuf {
     manifest.join("../sidecar/dist/sidecar.cjs")
 }
 
+fn strip_verbatim(path: PathBuf) -> PathBuf {
+    let text = path.to_string_lossy();
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{rest}"));
+    }
+    if let Some(rest) = text.strip_prefix(r"\\?\") {
+        return PathBuf::from(rest);
+    }
+    path
+}
+
 fn spawn_sidecar(app: tauri::AppHandle) -> Result<(ChildStdin, Child), String> {
     let mut cmd;
     if cfg!(debug_assertions) {
@@ -129,10 +140,11 @@ fn spawn_sidecar(app: tauri::AppHandle) -> Result<(ChildStdin, Child), String> {
         cmd = Command::new("node");
         cmd.arg(&script);
     } else {
-        let resources = app
-            .path()
-            .resource_dir()
-            .map_err(|e| format!("resolve resource dir failed: {e}"))?;
+        let resources = strip_verbatim(
+            app.path()
+                .resource_dir()
+                .map_err(|e| format!("resolve resource dir failed: {e}"))?,
+        );
         let node = if cfg!(windows) {
             resources.join("runtime/node.exe")
         } else {

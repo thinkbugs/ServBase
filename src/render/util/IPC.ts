@@ -1,4 +1,9 @@
 import { uuid } from './Index'
+import { installTauriBridge } from '@/tauri/bridge'
+
+// Bundlers may evaluate this module before the shell entry's bridge side effect;
+// install it here so IPC construction always has FlyEnvNodeAPI.
+installTauriBridge()
 
 type IPCCallback = (...args: any) => void
 
