@@ -5,9 +5,193 @@
     <link rel="icon" href="/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ServBase</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #f4f7ff;
+      }
+      #sb-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        background:
+          radial-gradient(620px 420px at 18% 10%, rgba(47, 107, 255, 0.14), transparent 70%),
+          radial-gradient(560px 380px at 86% 22%, rgba(124, 92, 255, 0.12), transparent 72%),
+          radial-gradient(720px 520px at 50% 112%, rgba(47, 107, 255, 0.1), transparent 70%),
+          linear-gradient(168deg, #f8faff 0%, #f1f5ff 52%, #eef3ff 100%);
+        font-family: 'Segoe UI', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+        transition: opacity 0.36s ease;
+      }
+      #sb-splash.sb-splash--hide {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .sb-splash__glow {
+        position: absolute;
+        width: 460px;
+        height: 460px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(64, 120, 255, 0.16), transparent 66%);
+        filter: blur(8px);
+        animation: sb-breathe 5.2s ease-in-out infinite;
+      }
+      .sb-splash__center {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        margin-top: -34px;
+        animation: sb-rise 0.85s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+      }
+      .sb-splash__logo {
+        width: 104px;
+        height: 104px;
+        border-radius: 26px;
+        box-shadow:
+          0 24px 48px rgba(38, 84, 214, 0.22),
+          0 6px 16px rgba(38, 84, 214, 0.12);
+      }
+      .sb-splash__logo img {
+        width: 100%;
+        height: 100%;
+        display: block;
+        border-radius: 26px;
+      }
+      .sb-splash__name {
+        margin-top: 26px;
+        font-size: 26px;
+        font-weight: 600;
+        letter-spacing: 0.6px;
+        color: #1c2533;
+      }
+      .sb-splash__tagline {
+        margin-top: 9px;
+        font-size: 12.5px;
+        letter-spacing: 1.6px;
+        color: #7a869c;
+      }
+      .sb-splash__footer {
+        position: absolute;
+        bottom: 48px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+      }
+      .sb-splash__bar {
+        width: 156px;
+        height: 3px;
+        border-radius: 999px;
+        background: rgba(47, 107, 255, 0.12);
+        overflow: hidden;
+      }
+      .sb-splash__bar span {
+        display: block;
+        width: 42%;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, rgba(47, 107, 255, 0), #2f6bff 35%, #7c5cff 65%, rgba(124, 92, 255, 0));
+        animation: sb-sweep 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+      }
+      .sb-splash__status {
+        font-size: 12px;
+        letter-spacing: 1.2px;
+        color: #6b7790;
+      }
+      .sb-splash__status .sb-dots span {
+        animation: sb-dot 1.4s ease-in-out infinite;
+      }
+      .sb-splash__status .sb-dots span:nth-child(2) {
+        animation-delay: 0.18s;
+      }
+      .sb-splash__status .sb-dots span:nth-child(3) {
+        animation-delay: 0.36s;
+      }
+      @keyframes sb-rise {
+        from {
+          opacity: 0;
+          transform: translateY(14px) scale(0.985);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+      @keyframes sb-breathe {
+        0%,
+        100% {
+          opacity: 0.65;
+          transform: scale(0.96);
+        }
+        50% {
+          opacity: 1;
+          transform: scale(1.04);
+        }
+      }
+      @keyframes sb-sweep {
+        0% {
+          transform: translateX(-120%);
+        }
+        100% {
+          transform: translateX(380%);
+        }
+      }
+      @keyframes sb-dot {
+        0%,
+        100% {
+          opacity: 0.25;
+        }
+        50% {
+          opacity: 1;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="app"></div>
+    <div id="sb-splash">
+      <div class="sb-splash__glow"></div>
+      <div class="sb-splash__center">
+        <div class="sb-splash__logo"><img src="/servbase-splash.png" alt="ServBase" /></div>
+        <div class="sb-splash__name">ServBase</div>
+        <div class="sb-splash__tagline">本地全栈开发环境</div>
+      </div>
+      <div class="sb-splash__footer">
+        <div class="sb-splash__bar"><span></span></div>
+        <div class="sb-splash__status">
+          正在启动中<span class="sb-dots"><span>.</span><span>.</span><span>.</span></span>
+        </div>
+      </div>
+    </div>
+    <script>
+      ;(function () {
+        var minimum = 1800
+        var startedAt = Date.now()
+        var hidden = false
+        function hideSplash() {
+          if (hidden) return
+          hidden = true
+          var delay = Math.max(0, minimum - (Date.now() - startedAt))
+          setTimeout(function () {
+            var splash = document.getElementById('sb-splash')
+            if (!splash) return
+            splash.classList.add('sb-splash--hide')
+            setTimeout(function () {
+              splash.remove()
+            }, 380)
+          }, delay)
+        }
+        window.__servbaseHideSplash = hideSplash
+        window.addEventListener('servbase:ready', hideSplash, { once: true })
+        setTimeout(hideSplash, 5200)
+      })()
+    </script>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

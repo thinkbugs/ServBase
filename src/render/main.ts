@@ -44,6 +44,9 @@ IPC.on('APP-Ready-To-Show').then((key: string, res: any) => {
         await loadAppPluginModules()
         registerPluginRoutes()
         appRoot.mount('#app')
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => window.dispatchEvent(new CustomEvent('servbase:ready')))
+        })
         // 权限快照同步失败可提示并重试，窗口仍必须发送 ready，让待呈现的选择有宿主。
         if (window.Server.isWindows)
           await WindowsPrivilegeController.initialize().catch((error) =>
