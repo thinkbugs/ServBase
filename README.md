@@ -1,21 +1,67 @@
-# ServBase
+<div align="center">
+  <img src="docs/screenshots/logo.png" width="88" alt="ServBase" />
+  <h1>ServBase</h1>
+  <p>把本地全栈开发环境装进一个工作台</p>
+  <p>
+    <a href="https://github.com/thinkbugs/ServBase/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/thinkbugs/ServBase?label=release&color=2f6bff" /></a>
+    <a href="https://github.com/thinkbugs/ServBase/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/badge/license-BSD%203--Clause-2f6bff" /></a>
+    <a href="https://github.com/thinkbugs/ServBase/releases/latest"><img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%2F11-2f6bff" /></a>
+    <img alt="Tauri" src="https://img.shields.io/badge/Tauri-2-24C8DB" />
+  </p>
+  <p>
+    <a href="https://thinkbugs.github.io/ServBase/">官网</a> ·
+    <a href="https://github.com/thinkbugs/ServBase/releases/latest">下载</a> ·
+    <a href="https://github.com/thinkbugs/ServBase/issues">问题反馈</a>
+  </p>
+</div>
 
-ServBase 是一款本地全栈开发环境管理工具：一键安装与启停 Web 服务器、语言运行时、数据库、缓存、搜索等组件，并通过站点、启动组和插件市场把本地环境组织成可复用的工作区。
+![ServBase 仪表盘](docs/screenshots/dashboard.png)
 
-- 桌面端：Tauri 2（Rust + WebView2），不再依赖 Electron
-- 界面：Vue 3 + Element Plus 三栏工作台，交互与细节参考微信 PC 端，信息架构参考 ServBay
-- 后端：复用 FlyEnv 的 Node 服务层，以 sidecar 进程运行，服务生命周期、下载安装与 PTY 均由 Node 承担
-- 平台：Windows（当前主要目标），macOS / Linux 构建目标保留
+## ServBase 是什么
 
-## 功能
+ServBase 是面向 Windows 的本地全栈开发环境管理器：把 Web 服务器、语言运行时、数据库、缓存与 AI 助手收进同一个桌面工作台，一键安装、统一启停。服务直接运行在本机，不依赖 Docker。
 
-- **服务管理**：Nginx / Apache / Caddy、PHP / Node.js / Python / Java / Go、MySQL / MariaDB / PostgreSQL / MongoDB / Redis / Memcached 等
-- **站点**：域名、端口、Web 协议、运行时与根目录集中配置，自动维护 hosts
-- **启动组**：把常用服务组合成一键启动的工作区
-- **插件市场**：官方与第三方插件源，插件可提供新的服务模块与界面入口
-- **AI 助手**：内置快捷配置，可接入 DeepSeek、Kimi、通义千问、OpenAI 及任意 OpenAI 兼容服务，也支持本地 Ollama
-- **桌面体验**：无边框标题栏、托盘状态、深浅色主题、窗口位置记忆
-- **更新**：检查 GitHub Releases（`thinkbugs/ServBase`），有新版本时跳转下载
+- **原生轻量**：Tauri 2 + Rust + WebView2，安装包内置 Node 运行时与 Go helper，无需预装开发环境
+- **三栏工作台**：站点、启动组、模块分区清晰，详情右栏展开；支持深色 / 浅色主题与窗口状态记忆
+- **服务与站点**：Nginx / PHP / Node.js / Python / Java / Go、MySQL / PostgreSQL / MongoDB / Redis 等按需安装，多版本并存
+- **AI 项目分析**：发送项目目录，自动识别框架、包管理器、端口与依赖，生成可执行的服务配置清单
+- **插件市场**：官方与第三方插件源，持续扩展 Kafka、SQL Server、OpenSearch、llama.cpp 等模块
+- **免费开源**：BSD 3-Clause，更新通过 GitHub Releases 分发
+
+## 界面
+
+| 模块与开关 | AI 项目分析 |
+| --- | --- |
+| ![模块设置](docs/screenshots/modules.png) | ![AI 项目分析](docs/screenshots/ai-project.png) |
+
+## 支持的服务
+
+| 分类 | 模块 |
+| --- | --- |
+| Web 服务器 | Nginx、Apache、Caddy、FrankenPHP、Http Serve |
+| 语言 & 运行时 | PHP、Node.js、Python、Java、Go、Ruby、Rust、.NET、Deno、Bun |
+| 数据库 | MySQL、MariaDB、PostgreSQL、MongoDB、ClickHouse、Neo4j |
+| 缓存 & 消息 | Redis、Memcached、RabbitMQ、etcd |
+| 搜索 & 向量 | Elasticsearch、Meilisearch、Typesense、Qdrant |
+| 对象存储 & 网络 | MinIO、RustFS、Cloudflare Tunnel、DNS、FTP、Mailpit、mkcert |
+
+插件市场还可继续扩展 Kafka、SQL Server、达梦、MySQL Cluster、llama.cpp、命令快捷方式等模块。
+
+## AI 助手
+
+内置的「项目分析」会读取 `package.json`、`composer.json`、`requirements.txt`、`go.mod`、锁文件、`.env` 与启动脚本，推断技术栈与端口，并列出所需的 Web 服务器、运行时、数据库、缓存与对象存储：
+
+- 已安装的服务可直接「一键启动」
+- 缺失模块点「配置」进入对应安装页
+- 支持接入 DeepSeek、Kimi、通义千问、OpenAI 等 OpenAI 兼容服务，以及本地 Ollama
+
+## 快速开始
+
+1. 从 [GitHub Releases](https://github.com/thinkbugs/ServBase/releases/latest) 下载 Windows x64 安装包并完成安装
+2. 首次启动选择常用技术栈，应用会按需展示模块
+3. 安装运行时与数据库、创建站点、填写域名与根目录，然后一键启动
+
+数据目录：`C:\ProgramData\ServBase`。升级不会影响项目代码。
 
 ## 架构
 
@@ -30,7 +76,7 @@ Tauri shell (Rust)
 - `src-tauri/`：Tauri 2 壳、窗口 / 托盘 / 单实例 / NDJSON 桥
 - `sidecar/`：Node sidecar 入口与 Electron API 兼容层
 - `src/render/`：界面；`src/render/tauri/` 为 WebView 侧的 IPC 桥
-- `src/main/`、`src/fork/`、`src/shared/`：沿用并扩展自 FlyEnv 的主进程与 fork 运行时
+- `src/main/`、`src/fork/`、`src/shared/`：服务生命周期、模块与插件运行时
 - 数据目录：Windows 下为 `C:\ProgramData\ServBase`
 
 ## 开发
@@ -45,10 +91,10 @@ node scripts/build-sidecar.mjs
 node node_modules/tsx/dist/cli.mjs scripts/build-fork.ts
 node node_modules/tsx/dist/cli.mjs scripts/build-lang.ts
 
-# 启动 Vite（终端 1）
+# 终端 1：Vite
 node node_modules/tsx/dist/cli.mjs scripts/tauri-vite.ts
 
-# 启动 Tauri（终端 2）
+# 终端 2：Tauri
 node node_modules/@tauri-apps/cli/tauri.js dev
 ```
 
@@ -57,11 +103,19 @@ node node_modules/@tauri-apps/cli/tauri.js dev
 ## 构建安装包
 
 ```bash
+# 组装内置 Node、sidecar、fork、语言资源、生产依赖与 Windows helper
+node scripts/prepare-tauri-bundle.mjs
+
+# 生成 NSIS 安装包
 node node_modules/@tauri-apps/cli/tauri.js build
 ```
 
-安装包由 Tauri NSIS 生成。发布时把安装包上传到 GitHub Releases，应用的“检查更新”会读取同一仓库的最新 Release。
+产物位于 `src-tauri/target/release/bundle/nsis/`。
 
-## 许可证
+## 更新
 
-BSD 3-Clause。ServBase 基于 [FlyEnv](https://github.com/xpf0000/FlyEnv) 重构，遵循其 BSD 3-Clause 许可证，感谢原作者与社区。
+应用内「关于我们 → 检查更新」读取本仓库的 GitHub Releases 最新版本；发布时把安装包上传到新的 Release 即可。
+
+## 许可证与致谢
+
+BSD 3-Clause。ServBase 基于 [FlyEnv](https://github.com/xpf0000/FlyEnv) 重构，桌面端迁移至 Tauri 2，遵循其 BSD 3-Clause 许可证，感谢原作者与社区。
