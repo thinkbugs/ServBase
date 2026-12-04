@@ -130,7 +130,7 @@ const privilegeOwner = {}
 async function main() {
   const dataDirectoryReady = await serverManager.initServerDir()
   ;(globalThis as any).Server.DataDirectoryReady = dataDirectoryReady
-  ;(globalThis as any).Server.APPVersion = process.env.SERVBASE_VERSION ?? '5.0.1'
+  ;(globalThis as any).Server.APPVersion = process.env.SERVBASE_VERSION ?? '5.1.0'
   serverManager.setProxy()
   serverManager.updateGlobalConfig()
 

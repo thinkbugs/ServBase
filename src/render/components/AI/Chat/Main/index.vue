@@ -30,6 +30,9 @@
           <template v-else-if="item?.action === 'SiteAccessIssues'">
             <SiteAccessIssues />
           </template>
+          <template v-else-if="item?.action === 'ProjectPlan'">
+            <ProjectPlan :item="item" />
+          </template>
         </div>
       </div>
     </template>
@@ -45,6 +48,7 @@
   import { User } from '@element-plus/icons-vue'
   import ChooseSiteRoot from './Plant/chooseSiteRoot.vue'
   import SiteAccessIssues from './Plant/siteAccessIssues.vue'
+  import ProjectPlan from './Plant/projectPlan.vue'
   import DOMPurify from 'dompurify'
   import { shell } from '@/util/NodeFn'
 

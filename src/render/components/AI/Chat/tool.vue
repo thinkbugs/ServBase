@@ -38,6 +38,8 @@
   import { MacportInstall } from '@/components/AI/Task/MacportInstall'
   import { HomebrewInstall } from '@/components/AI/Task/HomebrewInstall'
   import { MysqlPassword } from '@/components/AI/Task/MysqlPassword'
+  import { extractProjectPath, scanProject } from '@/components/AI/projectScan'
+  import { fs } from '@/util/NodeFn'
 
   interface RestaurantItem {
     value: string
@@ -212,11 +214,86 @@
       }
       return
     }
+    const dir = extractProjectPath(v)
+    if (dir) {
+      void analyzeProject(dir)
+      return
+    }
+    const zh = appStore.config.setup.lang === 'zh'
     aiStore.chatList.push({
       user: 'ai',
-      content: I18nT('ai.taskCannotExecute')
+      content: zh
+        ? [
+            '我可以帮你完成这些配置：',
+            '1. 发送项目目录（例如 <b>C:\\Users\\you\\project</b>），我会识别技术栈并生成所需的 Web 服务器、运行时、数据库与缓存清单；',
+            '2. 直接说“配置 Nginx / MySQL / Redis / Node.js”，打开对应服务的管理页；',
+            '3. 说“创建站点”，进入建站引导。'
+          ].join('<br>')
+        : [
+            'I can help with:',
+            '1. Send a project folder (for example <b>C:\\Users\\you\\project</b>) to detect its stack and list the required web server, runtime, databases and cache;',
+            '2. Say "Configure Nginx / MySQL / Redis / Node.js" to open that service;',
+            '3. Say "Create a site" to start the site wizard.'
+          ].join('<br>')
     })
     return
+  }
+
+  const escapeHTML = (text: string) =>
+    text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+  const analyzeProject = async (dir: string) => {
+    const zh = appStore.config.setup.lang === 'zh'
+    const exists = await fs.existsSync(dir)
+    if (!exists) {
+      aiStore.chatList.push({
+        user: 'ai',
+        content: zh
+          ? `没有找到目录：<b>${escapeHTML(dir)}</b><br>请确认路径存在，或直接把项目文件夹的完整路径发给我。`
+          : `Folder not found: <b>${escapeHTML(dir)}</b><br>Check the path or send the full project folder path.`
+      })
+      return
+    }
+    let scan
+    try {
+      scan = await scanProject(dir)
+    } catch (error: any) {
+      aiStore.chatList.push({
+        user: 'ai',
+        content: zh
+          ? `读取项目失败：${escapeHTML(`${error?.message ?? error}`)}`
+          : `Failed to read the project: ${escapeHTML(`${error?.message ?? error}`)}`
+      })
+      return
+    }
+    const lines: string[] = []
+    lines.push(
+      zh
+        ? `已分析项目 <b>${escapeHTML(scan.name)}</b>`
+        : `Analyzed project <b>${escapeHTML(scan.name)}</b>`
+    )
+    lines.push(`${zh ? '目录' : 'Folder'}：${escapeHTML(scan.path)}`)
+    lines.push(
+      `${zh ? '技术栈' : 'Stack'}：${escapeHTML(scan.framework || scan.language || '未识别')}${scan.packageManager ? ` · ${scan.packageManager}` : ''}${scan.engine ? ` · Node ${escapeHTML(scan.engine)}` : ''}`
+    )
+    if (scan.port) lines.push(`${zh ? '建议端口' : 'Suggested port'}：${scan.port}`)
+    lines.push(
+      `${zh ? '需要准备' : 'Required'}：${scan.services.map((item) => escapeHTML(item.label)).join('、')}`
+    )
+    if (scan.notes.length) {
+      lines.push(...scan.notes.map((note) => `· ${escapeHTML(note)}`))
+    }
+    lines.push(
+      zh
+        ? '可逐项打开配置，或一键启动已安装的数据库与缓存服务。'
+        : 'Open each service to configure it, or start the installed databases and cache with one click.'
+    )
+    aiStore.chatList.push({
+      user: 'ai',
+      content: lines.join('<br>'),
+      action: 'ProjectPlan',
+      project: scan
+    })
   }
 
   const executeText = (text: string) => {
