@@ -24,6 +24,13 @@ import { LanguageCoordinator } from '../../src/main/core/LanguageCoordinator'
 import { normalizeLocale } from '../../src/lang/catalog'
 import { ipcMain } from './shims/electron'
 import { nodePtyRuntime } from '../../src/main/core/lazy/OptionalRuntimes'
+import {
+  probeHttp,
+  projectStatus,
+  startProject,
+  stopAllProjects,
+  stopProject
+} from './projectRunner'
 
 const stderrWrite = (...args: unknown[]) => {
   const text = args
@@ -130,7 +137,7 @@ const privilegeOwner = {}
 async function main() {
   const dataDirectoryReady = await serverManager.initServerDir()
   ;(globalThis as any).Server.DataDirectoryReady = dataDirectoryReady
-  ;(globalThis as any).Server.APPVersion = process.env.SERVBASE_VERSION ?? '6.1.0'
+  ;(globalThis as any).Server.APPVersion = process.env.SERVBASE_VERSION ?? '6.2.0'
   serverManager.setProxy()
   serverManager.updateGlobalConfig()
 
@@ -311,6 +318,12 @@ async function main() {
     shuttingDown = true
     log('shutdown requested: stopping services')
     try {
+      await stopAllProjects()
+      log('shutdown: projects stopped')
+    } catch (error) {
+      console.error('[servbase] stop projects on shutdown failed', error)
+    }
+    try {
       await Promise.race([
         serverManager.stopServer(),
         new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 12000))
@@ -489,6 +502,34 @@ async function main() {
           })
         }
       })()
+      return
+    }
+    if (command === 'servbase:project-start') {
+      const payload = (args[0] ?? {}) as any
+      void startProject({
+        path: String(payload?.path ?? ''),
+        script: payload?.script ? String(payload.script) : undefined,
+        port: Number(payload?.port) || undefined
+      })
+        .then((data) => relay(command, key, { code: 0, data }))
+        .catch((error) => relay(command, key, { code: 1, msg: `${error?.message ?? error}` }))
+      return
+    }
+    if (command === 'servbase:project-stop') {
+      const path = String(args[0] ?? '')
+      void stopProject(path)
+        .then((data) => relay(command, key, { code: 0, data }))
+        .catch((error) => relay(command, key, { code: 1, msg: `${error?.message ?? error}` }))
+      return
+    }
+    if (command === 'servbase:project-status') {
+      relay(command, key, { code: 0, data: projectStatus() })
+      return
+    }
+    if (command === 'servbase:http-probe') {
+      void probeHttp(String(args[0] ?? ''))
+        .then((data) => relay(command, key, { code: 0, data }))
+        .catch((error) => relay(command, key, { code: 1, msg: `${error?.message ?? error}` }))
       return
     }
     if (command === 'servbase:service-status') {

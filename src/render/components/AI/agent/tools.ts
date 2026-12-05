@@ -49,6 +49,9 @@ const WRITE_TOOLS = new Set([
   'stop_service',
   'create_site',
   'delete_site',
+  'repair_site',
+  'start_project',
+  'stop_project',
   'install_module',
   'create_database',
   'drop_database',
@@ -209,6 +212,66 @@ export const AGENT_TOOLS: AgentToolSchema[] = [
   {
     type: 'function',
     function: {
+      name: 'repair_site',
+      description: '重新生成已有站点的 hosts 与 Web 服务器 vhost 配置。写操作，需要确认。',
+      parameters: {
+        type: 'object',
+        properties: { domain: { type: 'string', description: '站点域名' } },
+        required: ['domain']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'start_project',
+      description: '在项目目录后台启动 package.json 的 dev/start 脚本，并等待端口就绪。写操作，需要确认。',
+      parameters: {
+        type: 'object',
+        properties: {
+          path: { type: 'string', description: '项目根目录绝对路径' },
+          port: { type: 'number', description: '期望端口，用于 PORT 环境变量与就绪检测' },
+          script: { type: 'string', enum: ['dev', 'start'], description: '运行 dev 或 start 脚本，默认优先 dev' }
+        },
+        required: ['path']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'stop_project',
+      description: '停止由 start_project 启动的项目进程。写操作，需要确认。',
+      parameters: {
+        type: 'object',
+        properties: { path: { type: 'string', description: '项目根目录绝对路径' } },
+        required: ['path']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'project_status',
+      description: '查看当前由 ServBase 启动的项目进程、端口与日志路径。',
+      parameters: { type: 'object', properties: {} }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'check_http',
+      description: '请求一个 URL，返回状态码与页面标题/摘要，用于验证站点是否可访问。',
+      parameters: {
+        type: 'object',
+        properties: { url: { type: 'string', description: '完整 URL，如 http://heccpa.test/' } },
+        required: ['url']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'create_database',
       description: '在本地 MySQL / MariaDB 中创建数据库。写操作，需要用户确认。',
       parameters: {
@@ -345,6 +408,12 @@ export const describeToolCall = (call: AgentToolCall): string => {
         : `创建站点 ${args.domain}（根目录 ${args.root}）`
     case 'delete_site':
       return `删除站点 ${args.domain}（移除 hosts 与 vhost 配置）`
+    case 'repair_site':
+      return `修复站点 ${args.domain}（重新生成 hosts 与 vhost）`
+    case 'start_project':
+      return `启动项目 ${args.path}${args.port ? `（端口 ${args.port}）` : ''}`
+    case 'stop_project':
+      return `停止项目 ${args.path}`
     case 'install_module':
       return `安装 ${args.module}${args.version ? ` ${args.version}` : '最新版本'}（下载并解压）`
     case 'create_database':
@@ -414,6 +483,7 @@ export const executeTool = async (
             phpInstalled: !!php,
             phpRunning,
             web,
+            vhostExists: await fs.existsSync(join(window.Server?.BaseDir ?? '', 'vhost/nginx', `${host.id}.conf`)),
             hint:
               Number(args.code) === 502 && php && !phpRunning
                 ? 'PHP 未运行，通常是 502 的直接原因'
@@ -421,6 +491,79 @@ export const executeTool = async (
                   ? 'Web 服务器未运行'
                   : ''
           })
+        }
+      }
+      case 'repair_site': {
+        const domain = String(args.domain ?? '').trim()
+        const host = (appStore().hosts ?? []).find((item: AppHost) => item.name === domain)
+        if (!host) throw new Error(`站点不存在：${domain}`)
+        const next = { ...host }
+        if (Array.isArray(next.reverseProxy) && next.reverseProxy.length > 0) {
+          next.type = 'php'
+        }
+        const result = await handleHost(next as AppHost, 'edit', host, false)
+        if (result !== true) throw new Error(String(result))
+        return {
+          summary: `修复站点 ${domain}`,
+          content: JSON.stringify({ ok: true, domain })
+        }
+      }
+      case 'start_project': {
+        const path = String(args.path ?? '').trim()
+        if (!path) throw new Error('缺少项目路径')
+        const res: any = await new Promise((resolve) => {
+          IPC.send('servbase:project-start', {
+            path,
+            port: Number(args.port) || undefined,
+            script: args.script ? String(args.script) : undefined
+          }).then((key: string, response: any) => {
+            IPC.off(key)
+            resolve(response)
+          })
+        })
+        if (res?.code !== 0) throw new Error(res?.msg ?? '项目启动失败')
+        const info = res.data
+        return {
+          summary: `启动项目 ${info.path}（${info.command}，端口 ${info.port}）`,
+          content: JSON.stringify({ ok: true, ...info, child: undefined })
+        }
+      }
+      case 'stop_project': {
+        const path = String(args.path ?? '').trim()
+        const res: any = await new Promise((resolve) => {
+          IPC.send('servbase:project-stop', path).then((key: string, response: any) => {
+            IPC.off(key)
+            resolve(response)
+          })
+        })
+        if (res?.code !== 0) throw new Error(res?.msg ?? '停止项目失败')
+        return { summary: `停止项目 ${path}`, content: JSON.stringify({ ok: true, path }) }
+      }
+      case 'project_status': {
+        const res: any = await new Promise((resolve) => {
+          IPC.send('servbase:project-status').then((key: string, response: any) => {
+            IPC.off(key)
+            resolve(response)
+          })
+        })
+        return {
+          summary: '读取项目进程状态',
+          content: JSON.stringify(res?.code === 0 ? res.data : { error: res?.msg })
+        }
+      }
+      case 'check_http': {
+        const url = String(args.url ?? '').trim()
+        const res: any = await new Promise((resolve) => {
+          IPC.send('servbase:http-probe', url).then((key: string, response: any) => {
+            IPC.off(key)
+            resolve(response)
+          })
+        })
+        if (res?.code !== 0) throw new Error(res?.msg ?? 'HTTP 请求失败')
+        const data = res.data
+        return {
+          summary: `HTTP ${data.status} ${url}`,
+          content: JSON.stringify(data)
         }
       }
       case 'read_logs': {
@@ -494,7 +637,19 @@ export const executeTool = async (
           host.reverseProxy = [{ path: '/', url: `http://127.0.0.1:${proxyPort}` }]
           host.nginx.rewrite = ''
         }
-        const result = await handleHost(host, 'add', undefined, false)
+        const existing = (appStore().hosts ?? []).find((item: AppHost) => item.name === domain)
+        let result: any
+        if (existing) {
+          const next = { ...existing, root, projectName: domain }
+          if (isProxy && proxyPort > 0) {
+            next.type = 'php'
+            next.reverseProxy = [{ path: '/', url: `http://127.0.0.1:${proxyPort}` }]
+            next.nginx = { ...(existing.nginx ?? {}), rewrite: '' }
+          }
+          result = await handleHost(next as AppHost, 'edit', existing, false)
+        } else {
+          result = await handleHost(host, 'add', undefined, false)
+        }
         if (result !== true) throw new Error(String(result))
         return {
           summary: isProxy
