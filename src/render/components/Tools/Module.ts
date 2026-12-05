@@ -3,6 +3,7 @@ import type { AppModuleItem } from '@/core/type'
 import { I18nT } from '@lang/index'
 
 const module: AppModuleItem = {
+  moduleType: 'other',
   typeFlag: 'tools',
   label: () => I18nT('base.leftTools'),
   index: defineAsyncComponent(() => import('./Index.vue')),

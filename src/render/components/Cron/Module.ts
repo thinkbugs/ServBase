@@ -3,6 +3,7 @@ import type { AppModuleItem } from '@/core/type'
 import { I18nT } from '@lang/index'
 
 const module: AppModuleItem = {
+  moduleType: 'other',
   typeFlag: 'cron',
   label: () => I18nT('cron.title'),
   icon: import('@/svg/time.svg?raw'),
