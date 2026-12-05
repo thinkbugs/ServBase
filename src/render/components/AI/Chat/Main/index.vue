@@ -33,6 +33,9 @@
           <template v-else-if="item?.action === 'ProjectPlan'">
             <ProjectPlan :item="item" />
           </template>
+          <template v-else-if="item?.action === 'SiteErrorFix'">
+            <SiteErrorFix :item="item" />
+          </template>
         </div>
       </div>
     </template>
@@ -49,6 +52,7 @@
   import ChooseSiteRoot from './Plant/chooseSiteRoot.vue'
   import SiteAccessIssues from './Plant/siteAccessIssues.vue'
   import ProjectPlan from './Plant/projectPlan.vue'
+  import SiteErrorFix from './Plant/siteErrorFix.vue'
   import DOMPurify from 'dompurify'
   import { shell } from '@/util/NodeFn'
 

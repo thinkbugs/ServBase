@@ -30,6 +30,7 @@
   import { MariadbStartFail } from '@/components/AI/Task/MariadbStartFail'
   import { MemcachedStartFail } from '@/components/AI/Task/MemcachedStartFail'
   import { AppStore } from '@/store/app'
+  import { BrewStore } from '@/store/brew'
   import { I18nT } from '@lang/index'
   import { wordSplit } from '@/components/AI/Fn/Util'
   import { BrewPHP7Issues } from '@/components/AI/Task/BrewPHP7Issues'
@@ -49,6 +50,7 @@
   const content = ref('')
   const aiStore = AIStore()
   const appStore = AppStore()
+  const brewStore = BrewStore()
 
   const taskRunning = computed(() => {
     return (
@@ -214,6 +216,11 @@
       }
       return
     }
+    const siteIssue = detectSiteError(v)
+    if (siteIssue) {
+      void handleSiteError(siteIssue)
+      return
+    }
     const dir = extractProjectPath(v)
     if (dir) {
       void analyzeProject(dir)
@@ -237,6 +244,100 @@
           ].join('<br>')
     })
     return
+  }
+
+
+  const detectSiteError = (text: string) => {
+    const codeMatch = text.match(/\b(403|404|500|502|503|504)\b/)
+    const domainMatch = text.match(/([a-z0-9][a-z0-9.-]*\.(?:test|local|localhost|dev|app|com|cn|net|io|xyz))/i)
+    const siteIssue =
+      /(站点|网站|域名|项目).{0,20}(报错|错误|打不开|无法访问|访问不了|异常)/i.test(text) ||
+      /HTTP\s*ERROR/i.test(text) ||
+      /(502|503|504|500)\s*(错误|bad gateway)/i.test(text)
+    if (!codeMatch && !siteIssue) return null
+    return {
+      code: codeMatch ? Number(codeMatch[1]) : 502,
+      domain: domainMatch?.[1] ?? ''
+    }
+  }
+
+  const handleSiteError = async (issue: { code: number; domain: string }) => {
+    const code = issue.code
+    const domain = issue.domain
+    const hosts = appStore.hosts ?? []
+    const host =
+      hosts.find((item) => item.name === domain) ??
+      hosts.find((item) => (item.alias ?? '').split(/[s,]+/).includes(domain))
+    const phpModule = brewStore.module('php')
+    const phpItem =
+      (host?.phpVersion
+        ? phpModule.installed.find((item) => item.num === host.phpVersion)
+        : undefined) ??
+      phpModule.installed.find((item) => item.enable) ??
+      phpModule.installed[0]
+    const phpRunning = !!phpItem && !!(phpItem.running || phpItem.run || phpItem.pid)
+    const webModules = ['nginx', 'apache', 'caddy', 'frankenphp']
+    const web = webModules
+      .map((flag) => {
+        try {
+          const module = brewStore.module(flag as any)
+          const running = module.installed.some((item) => item.running || item.run || item.pid)
+          return { flag, running }
+        } catch {
+          return null
+        }
+      })
+      .filter(Boolean) as Array<{ flag: string; running: boolean }>
+    const webRunning = web.some((item) => item.running)
+    const phpLabel =
+      phpItem?.version ||
+      host?.phpVersionFull ||
+      (host?.phpVersion ? String(host.phpVersion).split('').join('.') : '')
+    const lines: string[] = []
+    if (domain) {
+      lines.push(
+        host
+          ? `已定位到站点 <b>${escapeHTML(domain)}</b>（${phpLabel ? `PHP ${escapeHTML(String(phpLabel))}` : '静态 / 自定义'}）`
+          : `站点列表中没有找到 <b>${escapeHTML(domain)}</b>，请确认域名是否已保存生效。`
+      )
+    } else {
+      lines.push('检测到站点访问异常，但没有识别到域名。可以把完整域名一起发给我。')
+    }
+    lines.push(
+      `Web 服务器：${web.filter((item) => item.running).map((item) => item.flag).join('、') || '未运行'}`
+    )
+    lines.push(
+      `PHP：${phpItem ? escapeHTML(phpItem.version) + (phpRunning ? '（运行中）' : '（未运行）') : '未安装'}`
+    )
+    if (code === 502) {
+      if (phpItem && !phpRunning) {
+        lines.push('502 最常见的原因是 PHP-FPM 未启动或站点使用的 PHP 版本不可用。建议先启动 PHP，再重新访问站点。')
+      } else if (!webRunning) {
+        lines.push('Web 服务器没有运行，站点无法被代理，请先启动 Nginx/Apache。')
+      } else if (domain.includes('phpmyadmin')) {
+        lines.push('phpMyAdmin 站点还需要确认：站点 PHP 版本与已安装版本一致，且 phpMyAdmin 文件完整。')
+      } else {
+        lines.push('若开启了全局 VPN，也可能出现 502，可先关闭 VPN 再试；同时检查站点与 PHP 错误日志。')
+      }
+    }
+    if (code === 403) lines.push(I18nT('ai.type403'))
+    else if (code === 404) lines.push(I18nT('ai.type404'))
+    else if (code >= 500) lines.push(I18nT('ai.type502'))
+    aiStore.chatList.push({
+      user: 'ai',
+      content: lines.join('<br>'),
+      action: 'SiteErrorFix',
+      siteError: {
+        code,
+        domain,
+        hostId: host?.id,
+        phpVersion: phpItem?.version,
+        phpNum: phpItem?.num,
+        phpInstalled: !!phpItem,
+        phpRunning,
+        webRunning
+      }
+    })
   }
 
   const escapeHTML = (text: string) =>

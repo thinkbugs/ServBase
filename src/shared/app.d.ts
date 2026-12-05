@@ -143,9 +143,10 @@ export interface FtpItem {
 export interface AIChatItem {
   user: 'ai' | 'user'
   content: string
-  action?: 'ChooseSiteRoot' | 'SiteAccessIssues' | 'ProjectPlan'
+  action?: 'ChooseSiteRoot' | 'SiteAccessIssues' | 'ProjectPlan' | 'SiteErrorFix'
   actionEnd?: boolean
   project?: any
+  siteError?: any
 }
 
 export interface MysqlGroupItem {
