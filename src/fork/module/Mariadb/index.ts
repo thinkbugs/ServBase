@@ -1342,6 +1342,100 @@ datadir=${dataDir}`
       resolve(error)
     })
   }
+
+  private async agentConnection(version: SoftInstalled): Promise<Connection> {
+    const v = version?.version?.split('.')?.slice(0, 2)?.join('.') ?? ''
+    const configFile = join(global.Server.MariaDBDir!, 'my-' + v + '.cnf')
+    let port = DEFAULT_MARIADB_PORT
+    try {
+      const content = await readFile(configFile, 'utf8')
+      port = getMariaDBPort(iniParse(content))
+    } catch {
+      /* use default port */
+    }
+    try {
+      return await createConnection({
+        host: '127.0.0.1',
+        user: 'root',
+        password: version?.rootPassword ?? 'root',
+        port,
+        charset: 'utf8mb4_general_ci',
+        multipleStatements: true
+      })
+    } catch {
+      return await createConnection({
+        host: 'localhost',
+        user: 'root',
+        port,
+        charset: 'utf8mb4_general_ci',
+        multipleStatements: true
+      })
+    }
+  }
+
+  createDatabase(version: SoftInstalled, database: string) {
+    return new ForkPromise(async (resolve, reject) => {
+      if (!/^[A-Za-z0-9_]+$/.test(database)) {
+        reject(new Error('Invalid database name'))
+        return
+      }
+      let connection: Connection | undefined
+      try {
+        connection = await this.agentConnection(version)
+        await connection.query(
+          'CREATE DATABASE IF NOT EXISTS \`' + database + '\` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci'
+        )
+        resolve({ database })
+      } catch (error) {
+        reject(error)
+      } finally {
+        await connection?.end().catch(() => undefined)
+      }
+    })
+  }
+
+  dropDatabase(version: SoftInstalled, database: string) {
+    return new ForkPromise(async (resolve, reject) => {
+      if (!/^[A-Za-z0-9_]+$/.test(database)) {
+        reject(new Error('Invalid database name'))
+        return
+      }
+      let connection: Connection | undefined
+      try {
+        connection = await this.agentConnection(version)
+        await connection.query('DROP DATABASE IF EXISTS \`' + database + '\`')
+        resolve({ database })
+      } catch (error) {
+        reject(error)
+      } finally {
+        await connection?.end().catch(() => undefined)
+      }
+    })
+  }
+
+  importSql(version: SoftInstalled, database: string, file: string) {
+    return new ForkPromise(async (resolve, reject) => {
+      if (!/^[A-Za-z0-9_]+$/.test(database)) {
+        reject(new Error('Invalid database name'))
+        return
+      }
+      let connection: Connection | undefined
+      try {
+        const content = await readFile(file, 'utf8')
+        if (content.length > 10 * 1024 * 1024) {
+          throw new Error('SQL file is larger than 10MB')
+        }
+        connection = await this.agentConnection(version)
+        await connection.query('USE \`' + database + '\`')
+        await connection.query(content)
+        resolve({ database })
+      } catch (error) {
+        reject(error)
+      } finally {
+        await connection?.end().catch(() => undefined)
+      }
+    })
+  }
 }
 
 export default new Manager()

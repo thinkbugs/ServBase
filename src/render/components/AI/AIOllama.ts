@@ -7,6 +7,8 @@ import { fileSelect, uuid } from '@/util/Index'
 import { useBase64 } from '@vueuse/core'
 import IPC from '@/util/IPC'
 import { AISetup } from '@/components/AI/setup'
+import { I18nT } from '@lang/index'
+import { getAgentRuntime } from '@/components/AI/agent/runtime'
 
 export class AIOllama extends AIBase {
   request(param: any): Promise<boolean> {
@@ -108,6 +110,10 @@ export class AIOllama extends AIBase {
     })
     this.chatList.push(...arr)
     this.content = ''
+    const defaultTitle = !this.title || this.title === I18nT('prompt.newChat')
+    if (defaultTitle && item.content) {
+      this.title = item.content.trim().slice(0, 32)
+    }
     this.request({ messages })
       .then()
       .catch((e: any) => {
@@ -118,14 +124,32 @@ export class AIOllama extends AIBase {
       })
   }
 
+  callModel(messages: any[], tools?: any[]): Promise<any> {
+    return new Promise((resolve, reject) => {
+      IPC.send('servbase:ollama-chat', {
+        baseUrl: AISetup.ollamaServer.url,
+        model: AISetup.ollamaServer.model,
+        temperature: this.temperature,
+        messages,
+        ...(tools ? { tools } : {})
+      }).then((key: string, res: any) => {
+        IPC.off(key)
+        if (res?.code === 0) {
+          resolve(res.data)
+          return
+        }
+        reject(new Error(res?.msg ?? 'Ollama 请求失败'))
+      })
+    })
+  }
+
   send() {
     if (!this.content.trim()) {
       return
     }
-    this._send({
-      role: 'user',
-      content: this.content
-    })
+    const text = this.content
+    this.content = ''
+    void getAgentRuntime(this).send(text)
   }
 
   sendNotMake() {

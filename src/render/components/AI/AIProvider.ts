@@ -4,6 +4,10 @@ import type { ChatItem } from '@/components/AI/setup'
 import { AISetup } from '@/components/AI/setup'
 import IPC from '@/util/IPC'
 import { MessageError } from '@/util/Element'
+import { fileSelect } from '@/util/Index'
+import { useBase64 } from '@vueuse/core'
+import { I18nT } from '@lang/index'
+import { getAgentRuntime } from '@/components/AI/agent/runtime'
 
 type ProviderRequest = {
   messages: ChatItem[]
@@ -26,7 +30,17 @@ export class AIProvider extends AIBase {
         apiKey: this.apiKey,
         model: this.model,
         temperature: this.temperature,
-        messages: param.messages
+        messages: param.messages.map((message: any) =>
+          Array.isArray(message.images) && message.images.length
+            ? {
+                role: message.role,
+                content: [
+                  { type: 'text', text: message.content || '请查看图片' },
+                  ...message.images.map((url: string) => ({ type: 'image_url', image_url: { url } }))
+                ]
+              }
+            : message
+        )
       }).then((responseKey: string, res: any) => {
         IPC.off(responseKey)
         if (res?.code === 0) {
@@ -61,6 +75,10 @@ export class AIProvider extends AIBase {
     ]
     this.chatList.push(userItem)
     this.content = ''
+    const defaultTitle = !this.title || this.title === I18nT('prompt.newChat')
+    if (defaultTitle && userItem.content) {
+      this.title = userItem.content.trim().slice(0, 32)
+    }
     this.request({ messages })
       .then()
       .catch((error: any) => {
@@ -71,14 +89,46 @@ export class AIProvider extends AIBase {
       })
   }
 
+  callModel(messages: any[], tools?: any[]): Promise<any> {
+    return new Promise((resolve, reject) => {
+      IPC.send('servbase:llm-chat', {
+        baseUrl: this.baseUrl,
+        apiKey: this.apiKey,
+        model: this.model,
+        temperature: this.temperature,
+        messages,
+        ...(tools ? { tools } : {})
+      }).then((key: string, res: any) => {
+        IPC.off(key)
+        if (res?.code === 0) {
+          resolve(res.data)
+          return
+        }
+        reject(new Error(res?.msg ?? '模型请求失败'))
+      })
+    })
+  }
+
   send() {
     if (!this.content.trim()) return
-    this._send({ role: 'user', content: this.content })
+    const text = this.content
+    this.content = ''
+    void getAgentRuntime(this).send(text)
   }
 
   sendNotMake() {
     if (!this.content.trim()) return
     this.chatList.push(reactive({ role: 'user', content: this.content }))
     this.content = ''
+  }
+
+  sendImage() {
+    fileSelect('image/*', true).then((files: FileList) => {
+      if (!files?.length) return
+      const all = Array.from(files).map((file) => useBase64(file).execute())
+      Promise.all(all).then((images) => {
+        this._send({ role: 'user', content: '', images })
+      })
+    })
   }
 }

@@ -24,7 +24,8 @@ ServBase 是面向 Windows 的本地全栈开发环境管理器：把 Web 服务
 - **原生轻量**：Tauri 2 + Rust + WebView2，安装包内置 Node 运行时与 Go helper，无需预装开发环境
 - **三栏工作台**：站点、启动组、模块分区清晰，详情右栏展开；支持深色 / 浅色主题与窗口状态记忆
 - **服务与站点**：Nginx / PHP / Node.js / Python / Java / Go、MySQL / PostgreSQL / MongoDB / Redis 等按需安装，多版本并存
-- **AI 项目分析**：发送项目目录，自动识别框架、包管理器、端口与依赖，生成可执行的服务配置清单
+- **AI 智能体**：统一会话与模型选择，支持文件/图片、工具调用与写操作确认；可读环境、启停服务、建站/删站、建库/导 SQL、诊断 502
+- **多模型**：DeepSeek、Kimi、通义千问、OpenAI 等 OpenAI 兼容服务，以及本地 Ollama 工具调用
 - **插件市场**：官方与第三方插件源，持续扩展 Kafka、SQL Server、OpenSearch、llama.cpp 等模块
 - **内网穿透**：Cloudflare Tunnel、FRP、Ngrok，支持版本安装、配置文件编辑、一键启停与日志
 - **免费开源**：BSD 3-Clause，更新通过 GitHub Releases 分发
@@ -48,13 +49,17 @@ ServBase 是面向 Windows 的本地全栈开发环境管理器：把 Web 服务
 
 插件市场还可继续扩展 Kafka、SQL Server、达梦、MySQL Cluster、llama.cpp、命令快捷方式等模块。
 
-## AI 助手
+## AI 智能体
 
-内置的「项目分析」会读取 `package.json`、`composer.json`、`requirements.txt`、`go.mod`、锁文件、`.env` 与启动脚本，推断技术栈与端口，并列出所需的 Web 服务器、运行时、数据库、缓存与对象存储：
+左侧是会话列表，底部可随时切换本地 Ollama 或云端模型；同一会话保留上下文。
 
-- 已安装的服务可直接「一键启动」
-- 缺失模块点「配置」进入对应安装页
-- 支持接入 DeepSeek、Kimi、通义千问、OpenAI 等 OpenAI 兼容服务，以及本地 Ollama
+- **读环境**：站点、已安装模块、服务状态、项目扫描、站点诊断、启动日志
+- **执行操作**：安装版本、启动/停止服务、创建/删除站点、创建/删除数据库、导入 SQL
+- **逐次确认**：写操作先展示影响说明，确认后才执行；只读分析自动进行
+- **场景技能**：项目环境配置、502/403/404 排障、数据库初始化等内置流程，先读后写、结果可核对
+- **附件**：读取本地文本文件（≤2MB），图片按所选模型能力发送
+
+支持 DeepSeek、Kimi、通义千问、OpenAI 等 OpenAI 兼容服务与本地 Ollama。
 
 ## 快速开始
 

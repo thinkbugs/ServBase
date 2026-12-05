@@ -25,6 +25,9 @@ export type ChatItem = {
   error?: string
   model?: string
   tool_calls?: ToolCallItem[]
+  tool_call_id?: string
+  action?: 'AgentToolConfirm' | 'AgentToolStatus'
+  agent?: any
 }
 
 export type ModelChatItem = AIOllama | AIProvider
@@ -51,6 +54,7 @@ export const AISetup = reactive<{
   ollamaServer: OllamaServerSetup
   providers: AIProviderConfig[]
   modelChatList: ModelChatItem[]
+  selectedModel: string
   content: string
   isComposing: boolean
   updateCurrentChatPrompt: (item: PromptItem) => void
@@ -62,6 +66,7 @@ export const AISetup = reactive<{
   trialStartTime: 0,
   aiShow: false,
   tab: 'flyenv',
+  selectedModel: 'ollama',
   ollamaServer: {
     url: '',
     model: ''
@@ -95,12 +100,29 @@ export const AISetup = reactive<{
         if (res && res?.providers) {
           AISetup.providers = reactive(res.providers.map((p: any) => ({ ...p })))
         }
+        if (res && typeof res?.selectedModel === 'string') {
+          AISetup.selectedModel = res.selectedModel
+        } else if (AISetup.providers[0]) {
+          AISetup.selectedModel = `provider:${AISetup.providers[0].id}`
+        }
         if (res && res?.modelChatList) {
           AISetup.modelChatList = reactive(
             res.modelChatList.map((m: any) =>
               m?.kind === 'provider' ? new AIProvider(m) : new AIOllama(m)
             )
           )
+          for (const chat of AISetup.modelChatList) {
+            const firstUser = (chat.chatList ?? []).find((item: any) => item.role === 'user' && item.content)
+            const looksLikeModelTitle =
+              !chat.title ||
+              chat.title === I18nT('prompt.newChat') ||
+              chat.title.includes(' · ') ||
+              chat.title.includes('deepseek') ||
+              chat.title.includes('Ollama')
+            if (firstUser && looksLikeModelTitle) {
+              chat.title = String(firstUser.content).trim().slice(0, 32)
+            }
+          }
         }
       })
       .catch()
@@ -115,6 +137,7 @@ export const AISetup = reactive<{
             trialStartTime: AISetup.trialStartTime,
             ollamaServer: AISetup.ollamaServer,
             providers: AISetup.providers,
+            selectedModel: AISetup.selectedModel,
             modelChatList: AISetup.modelChatList
           })
         )
@@ -137,10 +160,30 @@ export const AISetup = reactive<{
 export const Setup = () => {
   const setupStore = SetupStore()
 
+  const buildChat = (target: string, extra: Record<string, any> = {}) => {
+    if (target.startsWith('provider:')) {
+      const providerId = target.slice('provider:'.length)
+      const provider = AISetup.providers.find((item) => item.id === providerId)
+      if (provider) {
+        return new AIProvider({
+          kind: 'provider',
+          providerId: provider.id,
+          providerName: provider.name,
+          baseUrl: provider.baseUrl,
+          apiKey: provider.apiKey,
+          model: provider.model,
+          ...extra
+        })
+      }
+    }
+    return new AIOllama(extra)
+  }
+
   const startNewChat = () => {
     const id = uuid()
+    const target = AISetup.selectedModel || 'ollama'
     const item = reactive(
-      new AIOllama({
+      buildChat(target, {
         id,
         title: I18nT('prompt.newChat'),
         prompt: I18nT('prompt.default'),
@@ -149,6 +192,27 @@ export const Setup = () => {
     )
     AISetup.modelChatList.unshift(item as any)
     AISetup.tab = id
+    AISetup.save()
+  }
+
+  const switchModel = (target: string) => {
+    const current = AISetup.modelChatList.find((item) => item.id === AISetup.tab)
+    if (!current) return
+    const index = AISetup.modelChatList.findIndex((item) => item.id === current.id)
+    if (index < 0) return
+    const next = reactive(
+      buildChat(target, {
+        id: current.id,
+        title: current.title,
+        prompt: current.prompt,
+        chatList: current.chatList,
+        content: current.content,
+        temperature: current.temperature
+      })
+    )
+    AISetup.modelChatList.splice(index, 1, next as any)
+    AISetup.selectedModel = target
+    AISetup.tab = current.id
     AISetup.save()
   }
 
@@ -215,13 +279,14 @@ export const Setup = () => {
         baseUrl: provider.baseUrl,
         apiKey: provider.apiKey,
         model: provider.model,
-        title: `${provider.name}${provider.model ? ` · ${provider.model}` : ''}`,
+        title: I18nT('prompt.newChat'),
         prompt: I18nT('prompt.default'),
         chatList: []
       })
     )
     AISetup.modelChatList.unshift(item as any)
     AISetup.tab = id
+    AISetup.selectedModel = `provider:${provider.id}`
     AISetup.save()
   }
 
@@ -231,6 +296,7 @@ export const Setup = () => {
     delChat,
     copyChat,
     editChat,
-    startProviderChat
+    startProviderChat,
+    switchModel
   }
 }

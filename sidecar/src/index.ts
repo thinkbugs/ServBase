@@ -130,7 +130,7 @@ const privilegeOwner = {}
 async function main() {
   const dataDirectoryReady = await serverManager.initServerDir()
   ;(globalThis as any).Server.DataDirectoryReady = dataDirectoryReady
-  ;(globalThis as any).Server.APPVersion = process.env.SERVBASE_VERSION ?? '5.2.2'
+  ;(globalThis as any).Server.APPVersion = process.env.SERVBASE_VERSION ?? '6.0.0'
   serverManager.setProxy()
   serverManager.updateGlobalConfig()
 
@@ -373,6 +373,7 @@ async function main() {
           const model = String(payload?.model ?? '').trim()
           if (!model) throw new Error('缺少模型名称')
           const messages = Array.isArray(payload?.messages) ? payload.messages : []
+          const tools = Array.isArray(payload?.tools) && payload.tools.length ? payload.tools : undefined
           const controller = new AbortController()
           const timer = setTimeout(() => controller.abort(), 120000)
           let resp: Response
@@ -390,7 +391,8 @@ async function main() {
                 messages,
                 temperature:
                   typeof payload?.temperature === 'number' ? payload.temperature : 0.7,
-                stream: false
+                stream: false,
+                ...(tools ? { tools, tool_choice: 'auto' } : {})
               }),
               signal: controller.signal
             })
@@ -409,9 +411,77 @@ async function main() {
               json?.error?.message || `HTTP ${resp.status}: ${String(text).slice(0, 300)}`
             )
           }
-          const content = json?.choices?.[0]?.message?.content
-          if (typeof content !== 'string') throw new Error('模型返回为空')
-          relay(command, key, { code: 0, data: { content, model: json?.model || model } })
+          const message = json?.choices?.[0]?.message
+          const content = typeof message?.content === 'string' ? message.content : ''
+          const toolCalls = Array.isArray(message?.tool_calls) ? message.tool_calls : []
+          if (!content && toolCalls.length === 0) throw new Error('模型返回为空')
+          relay(command, key, {
+            code: 0,
+            data: { content, tool_calls: toolCalls, model: json?.model || model }
+          })
+        } catch (error) {
+          relay(command, key, {
+            code: 1,
+            msg: `${(error as Error)?.message ?? error}`
+          })
+        }
+      })()
+      return
+    }
+    if (command === 'servbase:ollama-chat') {
+      const payload = (args[0] ?? {}) as any
+      void (async () => {
+        try {
+          const base = String(payload?.baseUrl ?? '').replace(/\/+$/, '')
+          if (!/^https?:\/\//i.test(base)) throw new Error('Ollama 地址必须以 http(s):// 开头')
+          const model = String(payload?.model ?? '').trim()
+          if (!model) throw new Error('缺少模型名称')
+          const messages = Array.isArray(payload?.messages) ? payload.messages : []
+          const tools = Array.isArray(payload?.tools) && payload.tools.length ? payload.tools : undefined
+          const controller = new AbortController()
+          const timer = setTimeout(() => controller.abort(), 180000)
+          let resp: Response
+          try {
+            resp = await fetch(`${base}/api/chat`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                model,
+                messages,
+                stream: false,
+                options: {
+                  temperature:
+                    typeof payload?.temperature === 'number' ? payload.temperature : 0.7
+                },
+                ...(tools ? { tools } : {})
+              }),
+              signal: controller.signal
+            })
+          } finally {
+            clearTimeout(timer)
+          }
+          const text = await resp.text()
+          let json: any
+          try {
+            json = JSON.parse(text)
+          } catch {
+            json = undefined
+          }
+          if (!resp.ok) {
+            throw new Error(
+              json?.error?.message || json?.error || `HTTP ${resp.status}: ${String(text).slice(0, 300)}`
+            )
+          }
+          const message = json?.message ?? {}
+          const toolCalls = Array.isArray(message?.tool_calls) ? message.tool_calls : []
+          relay(command, key, {
+            code: 0,
+            data: {
+              content: typeof message?.content === 'string' ? message.content : '',
+              tool_calls: toolCalls,
+              model: json?.model || model
+            }
+          })
         } catch (error) {
           relay(command, key, {
             code: 1,

@@ -39,6 +39,8 @@
             </template>
           </div>
           <div class="content group relative">
+            <AgentConfirm v-if="item.action === 'AgentToolConfirm'" :item="item" />
+            <AgentToolStatus v-else-if="item.action === 'AgentToolStatus'" :item="item" />
             <template v-if="item.images && item.images.length > 0">
               <template v-for="(image, _index) in item.images" :key="_index">
                 <el-image :src="image" :preview-src-list="[image]"></el-image>
@@ -121,7 +123,32 @@
       </template>
     </div>
   </el-scrollbar>
+  <input
+    ref="filePicker"
+    type="file"
+    class="hidden"
+    multiple
+    accept=".txt,.md,.markdown,.json,.yml,.yaml,.toml,.ini,.conf,.php,.js,.ts,.vue,.jsx,.tsx,.py,.go,.java,.rs,.rb,.sql,.env,.log,.xml,.html,.css,.scss,.sh,.bat,.ps1"
+    @change="onFilePicked"
+  />
   <div v-if="currentChat" ref="input" class="app-ai-tool">
+    <el-dropdown trigger="click" class="app-ai-model" @command="onModelCommand">
+      <el-button size="small" round>{{ modelLabel }}</el-button>
+      <template #dropdown>
+        <el-dropdown-menu>
+          <el-dropdown-item command="ollama">
+            本地 Ollama{{ AISetup.ollamaServer.model ? ` · ${AISetup.ollamaServer.model}` : "" }}
+          </el-dropdown-item>
+          <el-dropdown-item
+            v-for="provider in AISetup.providers"
+            :key="provider.id"
+            :command="`provider:${provider.id}`"
+          >
+            {{ provider.name }}{{ provider.model ? ` · ${provider.model}` : "" }}
+          </el-dropdown-item>
+        </el-dropdown-menu>
+      </template>
+    </el-dropdown>
     <el-input
       v-model="currentChat.content"
       type="textarea"
@@ -164,12 +191,14 @@
     VideoPause,
     ArrowDownBold
   } from '@element-plus/icons-vue'
-  import { AISetup, type ChatItem } from '@/components/AI/setup'
+  import { AISetup, Setup, type ChatItem } from '@/components/AI/setup'
   import ContentVM from './content.vue'
+  import AgentConfirm from './AgentConfirm.vue'
+  import AgentToolStatus from './AgentToolStatus.vue'
   import { MessageSuccess, MessageWarning } from '@/util/Element'
   import { I18nT } from '@lang/index'
   import { AppStore } from '@/store/app'
-  import { dialog, fs, clipboard } from '@/util/NodeFn'
+  import { clipboard } from '@/util/NodeFn'
   import { ElScrollbar } from 'element-plus'
   import { debounce } from 'lodash-es'
   import { unUseCopyCode, useCopyCode } from '@/util/markdown/copyCode'
@@ -247,6 +276,26 @@
   const currentChat = computed(() => {
     return AISetup.modelChatList.find((f) => f.id === AISetup.tab)
   })
+
+  const { switchModel } = Setup()
+
+  const modelTarget = computed(() => {
+    const chat: any = currentChat.value
+    return chat?.kind === 'provider' ? `provider:${chat.providerId}` : 'ollama'
+  })
+
+  const modelLabel = computed(() => {
+    const chat: any = currentChat.value
+    if (chat?.kind === 'provider') {
+      return `${chat.providerName || '云端模型'}${chat.model ? ` · ${chat.model}` : ''}`
+    }
+    return `本地 Ollama${AISetup.ollamaServer.model ? ` · ${AISetup.ollamaServer.model}` : ''}`
+  })
+
+  const onModelCommand = (target: string) => {
+    if (target === modelTarget.value) return
+    switchModel(target)
+  }
 
   const chatList: ComputedRef<ChatItem[]> = computed(() => {
     return (
@@ -331,34 +380,34 @@
     currentChat?.value?.sendImage()
   }
 
+  const filePicker = ref<HTMLInputElement>()
+
   const chooseFile = () => {
-    dialog
-      .showOpenDialog({
-        properties: ['multiSelections', 'showHiddenFiles', 'openFile']
-      })
-      .then(async ({ canceled, filePaths }: any) => {
-        if (canceled || filePaths.length === 0) {
-          return
-        }
-        const arr = []
-        for (const file of filePaths) {
-          const info: any = await fs.stat(file)
-          if (info.size < 2 * 1024 * 1024) {
-            arr.push(file)
-          }
-        }
-        if (arr.length !== filePaths.length) {
-          MessageWarning('Some files are larger than 2MB and have been ignored')
-        }
-        for (const file of arr) {
-          try {
-            const content = await fs.readFile(file)
-            currentChat.value!.content += `\n\`\`\`\n${content}\n\`\`\`\n`
-          } catch {
-            /* empty */
-          }
-        }
-      })
+    filePicker.value?.click()
+  }
+
+  const onFilePicked = async (event: Event) => {
+    const input = event.target as HTMLInputElement
+    const files = Array.from(input.files ?? [])
+    input.value = ''
+    if (!files.length || !currentChat.value) return
+    const fence = String.fromCharCode(96).repeat(3)
+    const ignored: string[] = []
+    for (const file of files) {
+      if (file.size > 2 * 1024 * 1024) {
+        ignored.push(file.name)
+        continue
+      }
+      try {
+        const text = await file.text()
+        currentChat.value.content += `\n\n#### ${file.name}\n\n${fence}\n${text}\n${fence}\n`
+      } catch {
+        ignored.push(file.name)
+      }
+    }
+    if (ignored.length) {
+      MessageWarning(`已忽略无法读取或超过 2MB 的文件：${ignored.join('、')}`)
+    }
   }
 
   onMounted(() => {
