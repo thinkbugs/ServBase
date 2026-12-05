@@ -25,8 +25,10 @@ import { normalizeLocale } from '../../src/lang/catalog'
 import { ipcMain } from './shims/electron'
 import { nodePtyRuntime } from '../../src/main/core/lazy/OptionalRuntimes'
 import {
+  crawlSite,
   probeHttp,
   projectStatus,
+  runPackageScript,
   startProject,
   stopAllProjects,
   stopProject
@@ -333,13 +335,15 @@ async function main() {
       console.error('[servbase] stop services on shutdown failed', error)
     }
     try {
+      // 退出清理不能触发 UAC：非交互上下文只允许已选定的 helper；
+      // UAC 模式会直接跳过，托管 hosts 块留待下次启动/交互操作时处理。
       await Promise.race([
-        withWindowsPrivilegeInteraction(true, () => serverManager.cleanHosts()),
+        withWindowsPrivilegeInteraction(false, () => serverManager.cleanHosts()),
         new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 15000))
       ])
       log('shutdown: hosts cleaned')
     } catch (error) {
-      console.error('[servbase] clean hosts on shutdown failed', error)
+      log('shutdown: hosts cleanup skipped (no non-interactive authorization)')
     }
     try {
       nodePtyRuntime.peek()?.exitAllPty()
@@ -528,6 +532,23 @@ async function main() {
     }
     if (command === 'servbase:http-probe') {
       void probeHttp(String(args[0] ?? ''))
+        .then((data) => relay(command, key, { code: 0, data }))
+        .catch((error) => relay(command, key, { code: 1, msg: `${error?.message ?? error}` }))
+      return
+    }
+    if (command === 'servbase:crawl-site') {
+      void crawlSite(String(args[0] ?? ''), Number(args[1]) || 25)
+        .then((data) => relay(command, key, { code: 0, data }))
+        .catch((error) => relay(command, key, { code: 1, msg: `${error?.message ?? error}` }))
+      return
+    }
+    if (command === 'servbase:run-script') {
+      const payload = (args[0] ?? {}) as any
+      void runPackageScript({
+        path: String(payload?.path ?? ''),
+        script: String(payload?.script ?? ''),
+        timeoutMs: Number(payload?.timeoutMs) || undefined
+      })
         .then((data) => relay(command, key, { code: 0, data }))
         .catch((error) => relay(command, key, { code: 1, msg: `${error?.message ?? error}` }))
       return

@@ -1,6 +1,6 @@
 [package]
 name = "servbase"
-version = "6.2.0"
+version = "6.3.2"
 description = "ServBase - local development environment manager"
 authors = ["ServBase"]
 edition = "2021"

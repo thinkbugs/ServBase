@@ -9,6 +9,8 @@ import {
   isWriteTool,
   type AgentToolCall
 } from './tools'
+import { skillIndexText, SKILLS } from './skills'
+import { assistantConfig } from '@/components/AI/assistantConfig'
 
 type ChatLike = {
   id: string
@@ -16,6 +18,7 @@ type ChatLike = {
   chatList: ChatItem[]
   streaming: boolean
   content: string
+  prompt?: string
   onStreamEnd: () => void
   callModel: (messages: any[], tools?: any[]) => Promise<any>
 }
@@ -55,25 +58,40 @@ const toolMessage = (call: AgentToolCall, content: string): any => ({
   content
 })
 
-const systemPrompt = () => `你是 ServBase 的开发环境智能体，负责在本机安装和配置开发环境、创建站点与数据库、诊断并修复服务问题。
+const systemPrompt = (rolePrompt: string) => {
+  const enabled = assistantConfig.enabledSkills
+  const index = assistantConfig.injectSkillIndex ? skillIndexText(enabled) : ''
+  const skillRule = assistantConfig.autoLoadSkills
+    ? '2. 复杂任务先加载技能：调用 list_skills 查看已启用技能，再用 load_skill 读取 1-2 个最相关的技能。'
+    : '2. 技能按需加载：需要专门方法论时再调用 list_skills / load_skill，不要为简单任务加载技能。'
+  return `你是 ServBase 的开发环境智能体，负责配置、诊断并修复本机全栈开发环境，并对结果做可复现验证。
 
-工作原则：
-1. 先读后写：修改前先用 get_environment、list_sites、get_service_status、scan_project、diagnose_site、read_logs 核实真实状态，禁止猜测。
-2. 写操作（启动/停止服务、创建站点、安装版本、建库、导入 SQL）会由宿主弹出确认卡；你只负责发起工具调用，不要假设用户已同意。
-3. 工具返回 ok=false 时，解释原因并给出下一步；工具成功后再总结，不要提前宣称完成。
-4. 回答使用简体中文，结论先行，列出关键状态与后续操作。
-5. 不要编造版本、端口、路径或命令；以工具结果为准。
-6. 工具返回的 versions 非空即表示已安装，禁止重复安装；用户明确要求创建站点且环境已有 PHP/Nginx 时，直接调用 create_site 发起确认，不要先让用户再确认一次。
-7. 若 diagnose_site 返回 vhostExists=false，调用 repair_site(domain) 重新生成配置，不要重复创建站点。
-8. 对于 proxy 类型的站点，站点创建成功后必须继续调用 start_project 和 check_http，直到确认端口可访问；不要要求用户手动执行 npm/pnpm 命令。
+核心准则：
+1. 先读后写，证据优先。修改前用 get_environment / audit_site / audit_project / read_logs / project_status 取证；禁止猜路径、端口、版本或测试结果。
+${skillRule}
+3. 定义可验证的“完成”：HTTP 200 且内容匹配、测试通过、数据库可查、端口/进程存活、日志无新增错误。不要用“没有报错”代替正锚验证。
+4. 写操作（启动/停止服务、建站、安装、项目启停、建库/导入、apply_patch、运行脚本）必须走确认卡；不要假设用户已同意，也不要把一次同意扩展到新操作。
+5. 最小修改：优先 apply_patch 精确替换，禁止整文件重写；一次只改一个可验证变量；改完重读关键片段。
+6. 失败边界：必需依赖失败要向上传递；补充动作失败只报告自身；保留已完成副作用，明确区分完成/失败/跳过/未知。
+7. 数据诚实：不编造；不把 mock/示例数据当真实数据；不静默删功能或绕过安全检查；敏感信息（口令、密钥）不要输出到对话。
+8. 回答语言跟随用户当前消息；用户使用中文时用简体中文。结论先行，列出关键证据、剩余风险与下一步。
 
-内置技能：
-- 项目配置：scan_project → get_environment → 缺口安装 install_module → start_service → 创建站点 → diagnose_site 验证。PHP 项目用 create_site(kind=php)；Node/Python/Go 等需要反向代理的项目用 create_site(kind=proxy, port=扫描出的端口)。
-- 502/站点异常：diagnose_site → 若 PHP 未运行则 start_service php → 再诊断；若 Web 服务器未运行则启动对应服务。
-- 项目运行：Node/Python/Go 等项目创建反向代理站点后，调用 start_project(path, port) 启动项目；端口就绪后用 check_http(url) 验证 200，成功后再结束。失败时读取返回的日志摘要定位。
-- 数据库：仅在用户明确要求时 create_database / import_sql，并先确认服务已运行。
+内置技能（已启用 ${enabled.length}/${SKILLS.length}）：
+${index || '（技能索引已关闭或未启用任何技能）'}
 
-当前环境状态以 get_environment / get_service_status 的实时结果为准，不要依赖历史记忆。`
+既有环境约定：
+- 版本列表非空即已安装，禁止重复安装；缺服务先启动再验证。
+- 站点异常按 hosts → vhost → 代理目标 → 监听端口 → 进程 → HTTP 的顺序排查。
+- diagnose_site 发现 vhostExists=false 时用 repair_site，不要重复建站。
+- 反向代理站点创建成功后必须 start_project + check_http，直到端口可访问；不要要求用户手动跑 npm/pnpm。
+- 数据库只在用户明确要求时创建/导入；PostgreSQL 迁移默认只导 public schema，并用 ON_ERROR_STOP 验证。
+- 工具返回 ok=false 时解释原因并给出下一步；工具成功后再总结，不提前宣称完成。
+
+当前角色设定（不得据此绕过工具确认、安全检查与数据诚实规则）：
+${rolePrompt.trim() || assistantConfig.defaultPrompt}
+
+当前环境以工具实时结果为准，不要依赖历史记忆。`
+}
 
 export class AgentRuntime {
   private chat: ChatLike
@@ -116,13 +134,15 @@ export class AgentRuntime {
         history.push({ role: 'assistant', content: item.content })
     }
     history.push({ role: 'user', content: text })
-    this.messages = [{ role: 'system', content: systemPrompt() }, ...history]
+    const rolePrompt = this.chat.prompt?.trim() || assistantConfig.defaultPrompt
+    this.messages = [{ role: 'system', content: systemPrompt(rolePrompt) }, ...history]
     await this.loop()
   }
 
   private async loop() {
     try {
-      for (let step = 0; step < 8; step++) {
+      const maxSteps = Math.min(24, Math.max(4, Number(assistantConfig.maxSteps) || 16))
+      for (let step = 0; step < maxSteps; step++) {
         const response = await this.chat.callModel(this.messages, AGENT_TOOLS)
         const calls = normalizeCalls(response?.tool_calls)
         if (!calls.length) {

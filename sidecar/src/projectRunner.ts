@@ -278,3 +278,162 @@ export const probeHttp = async (url: string) => {
     clearTimeout(timer)
   }
 }
+
+const crawlLinkFilter = (href: string, origin: string) => {
+  try {
+    const target = new URL(href, origin)
+    if (!/^https?:$/.test(target.protocol)) return ''
+    if (target.origin !== origin) return ''
+    if (target.hash) target.hash = ''
+    if (/\/(_next|static|assets|images)\//.test(target.pathname)) return ''
+    if (/\.(js|css|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|map|pdf)(\?|$)/i.test(target.pathname)) return ''
+    return target.href
+  } catch {
+    return ''
+  }
+}
+
+export const crawlSite = async (url: string, limit = 25) => {
+  if (!/^https?:\/\//i.test(url)) throw new Error('URL 必须以 http(s):// 开头')
+  const origin = new URL(url).origin
+  const max = Math.min(Math.max(Number(limit) || 25, 1), 100)
+  const queue: string[] = [new URL(url).href]
+  const seen = new Set<string>(queue)
+  const results: Array<{
+    url: string
+    status: number
+    ok: boolean
+    title: string
+    error?: string
+  }> = []
+
+  const probePage = async (target: string) => {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 20000)
+    try {
+      const response = await fetch(target, {
+        redirect: 'follow',
+        signal: controller.signal,
+        headers: { 'User-Agent': 'ServBase/6.2' }
+      })
+      const text = (await response.text()).slice(0, 400000)
+      const title = text.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? ''
+      return { url: target, status: response.status, ok: response.ok, title, text }
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  const root = await probePage(queue[0])
+  results.push({ url: root.url, status: root.status, ok: root.ok, title: root.title })
+  const links = [...root.text.matchAll(/href=["']([^"']+)["']/g)]
+    .map((match) => crawlLinkFilter(match[1], origin))
+    .filter(Boolean)
+  for (const link of links) {
+    if (seen.size >= max) break
+    if (seen.has(link)) continue
+    seen.add(link)
+    queue.push(link)
+  }
+
+  const pending = queue.slice(1)
+  const workers = Array.from({ length: Math.min(4, pending.length) }, async () => {
+    while (pending.length > 0) {
+      const target = pending.shift()
+      if (!target) break
+      try {
+        const page = await probePage(target)
+        results.push({ url: page.url, status: page.status, ok: page.ok, title: page.title })
+      } catch (error: any) {
+        results.push({ url: target, status: 0, ok: false, title: '', error: `${error?.message ?? error}` })
+      }
+    }
+  })
+  await Promise.all(workers)
+
+  return {
+    base: url,
+    checked: results.length,
+    results,
+    failures: results.filter((item) => !item.ok || item.status >= 400)
+  }
+}
+
+export const runPackageScript = async (payload: {
+  path: string
+  script: string
+  timeoutMs?: number
+}) => {
+  const root = resolve(payload.path || '')
+  if (!root || !existsSync(root)) throw new Error(`项目目录不存在：${root}`)
+  const pkgFile = join(root, 'package.json')
+  if (!existsSync(pkgFile)) throw new Error(`未找到 package.json：${root}`)
+  const pkg = JSON.parse(readFileSync(pkgFile, 'utf8'))
+  const script = String(payload.script ?? '').trim()
+  const scripts: Record<string, string> = pkg?.scripts ?? {}
+  if (!script || typeof scripts[script] !== 'string') {
+    throw new Error(`package.json 中没有脚本：${script || '(空)'}`)
+  }
+  const packageManager = detectPackageManager(root)
+  const command = `${packageManager} run ${script}`
+  const timeoutMs = Math.min(Math.max(Number(payload.timeoutMs) || 300000, 5000), 900000)
+  const startedAt = Date.now()
+  const child = spawn(command, {
+    cwd: root,
+    env: { ...process.env, BROWSER: 'none' },
+    shell: true,
+    windowsHide: true,
+    stdio: ['ignore', 'pipe', 'pipe']
+  })
+
+  let output = ''
+  const append = (chunk: Buffer) => {
+    output += chunk.toString()
+    if (output.length > 300000) output = output.slice(-200000)
+  }
+  child.stdout?.on('data', append)
+  child.stderr?.on('data', append)
+
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    try {
+      if (process.platform === 'win32' && child.pid) {
+        execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }, () =>
+          undefined
+        )
+      } else {
+        child.kill('SIGTERM')
+      }
+    } catch {
+      /* ignore */
+    }
+  }, timeoutMs)
+
+  return await new Promise<{
+    ok: boolean
+    code: number | null
+    timedOut: boolean
+    durationMs: number
+    script: string
+    command: string
+    output: string
+  }>((resolvePromise, reject) => {
+    child.once('error', (error) => {
+      clearTimeout(timer)
+      reject(error)
+    })
+    child.once('close', (code) => {
+      clearTimeout(timer)
+      resolvePromise({
+        ok: code === 0 && !timedOut,
+        code,
+        timedOut,
+        durationMs: Date.now() - startedAt,
+        script,
+        command,
+        output: output.slice(-12000)
+      })
+    })
+  })
+}

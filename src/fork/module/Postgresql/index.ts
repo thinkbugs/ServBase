@@ -1,5 +1,6 @@
 import { join, dirname, win32 } from 'path'
 import { existsSync, readdirSync } from 'fs'
+import { execFile } from 'child_process'
 import { Base } from '../Base'
 import { I18nT } from '@lang/runtime'
 import type { OnlineVersionItem, SoftInstalled } from '@shared/app'
@@ -1131,6 +1132,287 @@ class Manager extends Base {
       } catch (e) {
         reject(e)
         return
+      }
+    })
+  }
+
+  private pgBin(binDir: string, name: string) {
+    return join(binDir, isWindows() ? `${name}.exe` : name)
+  }
+
+  private async pgContext(version: SoftInstalled) {
+    const binDir = dirname(version.bin)
+    const versionTop = String(version.version ?? '').split('.')[0]
+    const dbPath = join(global.Server.PostgreSqlDir!, `postgresql${versionTop}`)
+    let port = 5432
+    try {
+      const conf = await readFile(join(dbPath, 'postgresql.conf'), 'utf8')
+      const matched = /^\s*port\s*=\s*(\d+)/m.exec(conf)
+      if (matched) port = Number(matched[1])
+    } catch {
+      /* default port */
+    }
+    return { binDir, dbPath, port }
+  }
+
+  private pgRun(executable: string, args: string[], extraEnv: Record<string, string> = {}) {
+    return new Promise<{ stdout: string; stderr: string }>((resolve, reject) => {
+      execFile(
+        executable,
+        args,
+        {
+          windowsHide: true,
+          encoding: 'utf8',
+          maxBuffer: 32 * 1024 * 1024,
+          env: {
+            ...process.env,
+            LC_ALL: global.Server.Local ?? 'C',
+            LANG: global.Server.Local ?? 'C',
+            PGCLIENTENCODING: 'UTF8',
+            ...extraEnv
+          }
+        },
+        (error, stdout, stderr) => {
+          if (error) {
+            reject(new Error(`${stderr || stdout || error.message}`.trim()))
+            return
+          }
+          resolve({ stdout: String(stdout ?? ''), stderr: String(stderr ?? '') })
+        }
+      )
+    })
+  }
+
+  listDatabases(version: SoftInstalled) {
+    return new ForkPromise(async (resolve, reject) => {
+      try {
+        const ctx = await this.pgContext(version)
+        const { stdout } = await this.pgRun(this.pgBin(ctx.binDir, 'psql'), [
+          '-h',
+          '127.0.0.1',
+          '-p',
+          String(ctx.port),
+          '-U',
+          'root',
+          '-d',
+          'postgres',
+          '-tAc',
+          'SELECT datname FROM pg_database WHERE NOT datistemplate ORDER BY 1'
+        ])
+        resolve({
+          databases: stdout
+            .split(/\r?\n/)
+            .map((line) => line.trim())
+            .filter(Boolean)
+        })
+      } catch (error) {
+        reject(error)
+      }
+    })
+  }
+
+  createDatabase(version: SoftInstalled, database: string) {
+    return new ForkPromise(async (resolve, reject) => {
+      if (!/^[A-Za-z0-9_]+$/.test(database)) {
+        reject(new Error('Invalid database name'))
+        return
+      }
+      try {
+        const ctx = await this.pgContext(version)
+        const psql = this.pgBin(ctx.binDir, 'psql')
+        const exists = await this.pgRun(psql, [
+          '-h',
+          '127.0.0.1',
+          '-p',
+          String(ctx.port),
+          '-U',
+          'root',
+          '-d',
+          'postgres',
+          '-tAc',
+          `SELECT 1 FROM pg_database WHERE datname='${database}'`
+        ])
+        if (exists.stdout.trim() === '1') {
+          resolve({ database, alreadyExists: true })
+          return
+        }
+        await this.pgRun(psql, [
+          '-h',
+          '127.0.0.1',
+          '-p',
+          String(ctx.port),
+          '-U',
+          'root',
+          '-d',
+          'postgres',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-c',
+          `CREATE DATABASE "${database}"`
+        ])
+        resolve({ database })
+      } catch (error) {
+        reject(error)
+      }
+    })
+  }
+
+  dropDatabase(version: SoftInstalled, database: string) {
+    return new ForkPromise(async (resolve, reject) => {
+      if (!/^[A-Za-z0-9_]+$/.test(database)) {
+        reject(new Error('Invalid database name'))
+        return
+      }
+      try {
+        const ctx = await this.pgContext(version)
+        await this.pgRun(this.pgBin(ctx.binDir, 'psql'), [
+          '-h',
+          '127.0.0.1',
+          '-p',
+          String(ctx.port),
+          '-U',
+          'root',
+          '-d',
+          'postgres',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-c',
+          `DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`
+        ])
+        resolve({ database })
+      } catch (error) {
+        reject(error)
+      }
+    })
+  }
+
+  importSql(version: SoftInstalled, database: string, file: string) {
+    return new ForkPromise(async (resolve, reject) => {
+      if (!/^[A-Za-z0-9_]+$/.test(database)) {
+        reject(new Error('Invalid database name'))
+        return
+      }
+      if (!existsSync(file)) {
+        reject(new Error(`SQL file not found: ${file}`))
+        return
+      }
+      try {
+        const ctx = await this.pgContext(version)
+        await this.pgRun(this.pgBin(ctx.binDir, 'psql'), [
+          '-h',
+          '127.0.0.1',
+          '-p',
+          String(ctx.port),
+          '-U',
+          'root',
+          '-d',
+          database,
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-f',
+          file
+        ])
+        resolve({ database, file })
+      } catch (error) {
+        reject(error)
+      }
+    })
+  }
+
+  importRemoteSchema(
+    version: SoftInstalled,
+    remoteUrl: string,
+    database: string,
+    schema = 'public'
+  ) {
+    return new ForkPromise(async (resolve, reject) => {
+      const url = String(remoteUrl ?? '').trim()
+      if (!/^postgres(ql)?:\/\//i.test(url)) {
+        reject(new Error('Remote URL must be a PostgreSQL connection string'))
+        return
+      }
+      if (!/^[A-Za-z0-9_]+$/.test(database)) {
+        reject(new Error('Invalid database name'))
+        return
+      }
+      const schemaName = String(schema ?? 'public').trim() || 'public'
+      if (schemaName !== '*' && !/^[A-Za-z0-9_]+$/.test(schemaName)) {
+        reject(new Error('Invalid schema name'))
+        return
+      }
+      const maskError = (error: any) =>
+        new Error(
+          `${error?.message ?? error}`
+            .split(url)
+            .join('postgresql://***')
+            .replace(/postgres(ql)?:\/\/[^@\s]+@/gi, 'postgresql://***@')
+        )
+      let tempFile = ''
+      try {
+        await new Promise<void>((resolveCreate, rejectCreate) => {
+          this.createDatabase(version, database)
+            .then(() => resolveCreate())
+            .catch(rejectCreate)
+        })
+        const ctx = await this.pgContext(version)
+        tempFile = join(ctx.dbPath, `.remote-schema-${Date.now()}.sql`)
+        const dumpArgs = [
+          '--schema-only',
+          '--no-owner',
+          '--no-privileges',
+          '--no-publications',
+          '--no-subscriptions'
+        ]
+        if (schemaName !== '*') dumpArgs.push(`--schema=${schemaName}`)
+        dumpArgs.push('-f', tempFile, url)
+        await this.pgRun(this.pgBin(ctx.binDir, 'pg_dump'), dumpArgs)
+
+        let content = await readFile(tempFile, 'utf8')
+        if (schemaName === 'public') {
+          content = content
+            .split(/\r?\n/)
+            .filter((line) => line.trim() !== 'CREATE SCHEMA public;')
+            .join('\n')
+          await writeFile(tempFile, content)
+        }
+        await this.pgRun(this.pgBin(ctx.binDir, 'psql'), [
+          '-h',
+          '127.0.0.1',
+          '-p',
+          String(ctx.port),
+          '-U',
+          'root',
+          '-d',
+          database,
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-f',
+          tempFile
+        ])
+        const count = await this.pgRun(this.pgBin(ctx.binDir, 'psql'), [
+          '-h',
+          '127.0.0.1',
+          '-p',
+          String(ctx.port),
+          '-U',
+          'root',
+          '-d',
+          database,
+          '-tAc',
+          `SELECT count(*) FROM information_schema.tables WHERE table_schema='${schemaName}'`
+        ])
+        resolve({
+          database,
+          schema: schemaName,
+          tables: Number(count.stdout.trim()) || 0,
+          fileBytes: content.length
+        })
+      } catch (error) {
+        reject(maskError(error))
+      } finally {
+        if (tempFile && existsSync(tempFile)) {
+          await unlink(tempFile).catch(() => undefined)
+        }
       }
     })
   }

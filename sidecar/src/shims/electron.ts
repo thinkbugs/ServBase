@@ -1,6 +1,6 @@
-import { fork, spawn } from 'node:child_process'
+import { execFile, fork, spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, statSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
@@ -72,6 +72,9 @@ export const app = {
   getSystemLocale: () => 'zh-CN'
 }
 
+const toWindowsPath = (path: string) =>
+  process.platform === 'win32' ? path.split('/').join('\\') : path
+
 export const shell = {
   openExternal(url: string) {
     if (process.platform === 'win32') {
@@ -82,20 +85,115 @@ export const shell = {
     return Promise.resolve()
   },
   openPath(path: string) {
+    if (!path) return Promise.resolve('Empty path')
+    const target = toWindowsPath(path)
+    if (!existsSync(target)) return Promise.resolve(`Path not found: ${target}`)
     if (process.platform === 'win32') {
-      spawn('explorer', [path], { detached: true, stdio: 'ignore' }).unref()
+      spawn('explorer.exe', [target], { detached: true, stdio: 'ignore' }).unref()
+    } else {
+      spawn('xdg-open', [target], { detached: true, stdio: 'ignore' }).unref()
     }
     return Promise.resolve('')
   },
   showItemInFolder(path: string) {
+    if (!path) return
+    const target = toWindowsPath(path)
     if (process.platform === 'win32') {
-      spawn('explorer', ['/select,', path], { detached: true, stdio: 'ignore' }).unref()
+      spawn('explorer.exe', [`/select,${target}`], { detached: true, stdio: 'ignore' }).unref()
     }
   }
 }
 
+const runPowerShell = (script: string) =>
+  new Promise<{ canceled: boolean; filePaths: string[] }>((resolvePromise) => {
+    if (process.platform !== 'win32') {
+      resolvePromise({ canceled: true, filePaths: [] })
+      return
+    }
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-STA', '-Command', script],
+      { windowsHide: true, encoding: 'utf8', maxBuffer: 1024 * 1024 },
+      (error, stdout) => {
+        const filePaths = String(stdout ?? '')
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean)
+        resolvePromise({ canceled: !!error || filePaths.length === 0, filePaths })
+      }
+    )
+  })
+
+const psPrelude = [
+  "$ErrorActionPreference='Stop'",
+  '[Console]::OutputEncoding=[System.Text.Encoding]::UTF8',
+  'Add-Type -AssemblyName System.Windows.Forms',
+  'Add-Type -AssemblyName System.Drawing'
+].join('; ')
+
+const psString = (value: string) => `'${value.split("'").join("''")}'`
+
 export const dialog = {
-  showOpenDialog: () => Promise.resolve({ canceled: true, filePaths: [] }),
+  // AppNodeFn 兼容 Electron 方式传入 (parentWindow, options)；这里只关心 options。
+  async showOpenDialog(parentOrOptions: any = {}, maybeOptions?: any) {
+    const options = maybeOptions ?? parentOrOptions ?? {}
+    const properties: string[] = Array.isArray(options?.properties) ? options.properties : []
+    const title = String(options?.title ?? '选择目录')
+    const defaultPath = toWindowsPath(String(options?.defaultPath ?? ''))
+    const defaultExists = !!defaultPath && existsSync(defaultPath)
+    const defaultIsDir = defaultExists && statSync(defaultPath).isDirectory()
+    const initialDir = defaultExists ? (defaultIsDir ? defaultPath : dirname(defaultPath)) : ''
+    const initialFile = defaultExists && !defaultIsDir ? defaultPath : ''
+    if (process.platform === 'win32') {
+      if (properties.includes('openDirectory')) {
+        const script = [
+          psPrelude,
+          '$owner=New-Object System.Windows.Forms.Form',
+          '$owner.ShowInTaskbar=$false',
+          '$owner.FormBorderStyle=[System.Windows.Forms.FormBorderStyle]::None',
+          '$owner.Opacity=0',
+          '$owner.StartPosition=[System.Windows.Forms.FormStartPosition]::CenterScreen',
+          `$owner.Text=${psString(title)}`,
+          '$owner.Show()',
+          '$f=New-Object System.Windows.Forms.FolderBrowserDialog',
+          `$f.Description=${psString(title)}`,
+          `$f.SelectedPath=${psString(initialDir)}`,
+          '$f.ShowNewFolderButton=$true',
+          'if($f.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK){[Console]::Out.WriteLine($f.SelectedPath)}',
+          '$owner.Close()',
+          '$owner.Dispose()'
+        ].join('; ')
+        return runPowerShell(script)
+      }
+      const multi = properties.includes('multiSelections')
+      const filters = Array.isArray(options?.filters)
+        ? options.filters
+            .filter((item: any) => item && Array.isArray(item.extensions) && item.extensions.length)
+            .map(
+              (item: any) =>
+                `${item.name ?? 'Files'}|${item.extensions.map((ext: string) => `*.${ext}`).join(';')}`
+            )
+            .join('|')
+        : ''
+      const script = [
+        psPrelude,
+        '$owner=New-Object System.Windows.Forms.Form',
+        '$owner.TopMost=$true',
+        '$f=New-Object System.Windows.Forms.OpenFileDialog',
+        `$f.Title=${psString(title)}`,
+        ...(filters ? [`$f.Filter=${psString(filters)}`] : []),
+        ...(initialDir ? [`$f.InitialDirectory=${psString(initialDir)}`] : []),
+        ...(initialFile ? [`$f.FileName=${psString(initialFile)}`] : []),
+        '$f.CheckFileExists=$true',
+        '$f.CheckPathExists=$true',
+        `$f.Multiselect=${multi ? '$true' : '$false'}`,
+        'if($f.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK){[Console]::Out.Write(($f.FileNames -join [Environment]::NewLine))}',
+        '$owner.Dispose()'
+      ].join('; ')
+      return runPowerShell(script)
+    }
+    return { canceled: true, filePaths: [] as string[] }
+  },
   showSaveDialog: () => Promise.resolve({ canceled: true, filePath: undefined }),
   showMessageBox: () => Promise.resolve({ response: 0, checkboxChecked: false })
 }
@@ -173,7 +271,6 @@ export class BrowserWindow {
 
 class UtilityChild extends EventEmitter {
   readonly pid?: number
-  private readonly child = undefined as any
   constructor(public readonly process: any) {
     super()
     this.pid = process.pid

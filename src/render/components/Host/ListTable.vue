@@ -448,7 +448,7 @@
     task_index.value = index
     switch (flag) {
       case 'open':
-        shell.showItemInFolder(item.root)
+        if (item.root) void shell.openPath(item.root)
         break
       case 'edit':
         AsyncComponentShow(EditVM, {

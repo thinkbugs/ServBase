@@ -4,6 +4,7 @@ import { I18nT } from '@lang/index'
 import type { PromptItem } from '@/components/AI/Prompt/setup'
 import { AIOllama } from '@/components/AI/AIOllama'
 import { AIProvider } from '@/components/AI/AIProvider'
+import { assistantConfig } from '@/components/AI/assistantConfig'
 import type { AIProviderConfig } from '@/components/AI/providers'
 import { AsyncComponentShow } from '@/util/AsyncComponent'
 import localForage from 'localforage'
@@ -112,6 +113,9 @@ export const AISetup = reactive<{
             )
           )
           for (const chat of AISetup.modelChatList) {
+            if (!chat.prompt || chat.prompt === I18nT('prompt.default')) {
+              chat.prompt = assistantConfig.defaultPrompt
+            }
             const firstUser = (chat.chatList ?? []).find((item: any) => item.role === 'user' && item.content)
             const looksLikeModelTitle =
               !chat.title ||
@@ -186,7 +190,7 @@ export const Setup = () => {
       buildChat(target, {
         id,
         title: I18nT('prompt.newChat'),
-        prompt: I18nT('prompt.default'),
+        prompt: assistantConfig.defaultPrompt,
         chatList: []
       })
     )
@@ -280,7 +284,7 @@ export const Setup = () => {
         apiKey: provider.apiKey,
         model: provider.model,
         title: I18nT('prompt.newChat'),
-        prompt: I18nT('prompt.default'),
+        prompt: assistantConfig.defaultPrompt,
         chatList: []
       })
     )

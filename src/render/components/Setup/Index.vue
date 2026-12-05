@@ -27,6 +27,7 @@
       <ModuleVM v-else-if="store.tab === 'module'" />
       <Plugins v-else-if="store.tab === 'plugins'" />
       <UIConfig v-else-if="store.tab === 'editor'"></UIConfig>
+      <AIAssistant v-else-if="store.tab === 'assistant'" />
       <AIModels v-else-if="store.tab === 'ai'" />
       <About v-else-if="store.tab === 'about'" />
     </div>
@@ -38,6 +39,7 @@
   import Common from './Common.vue'
   import UIConfig from './UIConfig/index.vue'
   import AIModels from './AIModels/index.vue'
+  import AIAssistant from './AIAssistant/index.vue'
   import { I18nT } from '@lang/index'
   import { SetupStore } from '@/components/Setup/store'
   import About from './About/index.vue'
@@ -59,6 +61,10 @@
       {
         value: 'editor',
         label: 'UI'
+      },
+      {
+        value: 'assistant',
+        label: 'AI助手'
       },
       {
         value: 'ai',

@@ -25,6 +25,6 @@
     return appStore?.config?.setup?.showAIRobot ?? true
   })
   const showTool = computed(() => {
-    return appStore?.config?.setup?.showTool ?? true
+    return appStore?.config?.setup?.showTool ?? false
   })
 </script>

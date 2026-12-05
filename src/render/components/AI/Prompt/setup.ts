@@ -1,10 +1,10 @@
-import { computed, nextTick, reactive, ref, watch } from 'vue'
-import IPC from '@/util/IPC'
+import { computed, reactive, ref, watch } from 'vue'
 import { StorageGet, StorageSet } from '@/util/Storage'
 import { AppStore } from '@/store/app'
 import { uuid } from '@/util/Index'
 import { AsyncComponentShow } from '@/util/AsyncComponent'
 import { AISetup } from '@/components/AI/setup'
+import { PARTNER_LANGS, PARTNER_PRESETS } from '@/components/AI/partnerPresets'
 
 export type LangItem = {
   id: string
@@ -36,22 +36,24 @@ export const PromptSetup = reactive<PromptSetupType>({
   prompts: [],
   customPrompts: [],
   init() {
+    if (!PromptSetup.langs.length) {
+      PromptSetup.langs = reactive(PARTNER_LANGS)
+    }
+    if (!PromptSetup.prompts.length) {
+      PromptSetup.prompts = reactive(PARTNER_PRESETS)
+    }
     if (PromptSetup.lang) {
       return
     }
     const data = StorageGet('flyenv-ai-custom-prompt')
-    if (data) {
+    if (data && data.lang) {
       PromptSetup.lang = data.lang
-      PromptSetup.customPrompts = reactive(data.customPrompts)
+      PromptSetup.customPrompts = reactive(data.customPrompts ?? [])
       return
     }
     const appStore = AppStore()
     const lang = appStore.config.setup.lang
-    if (lang === 'zh') {
-      PromptSetup.lang = 'zh-Hans'
-    } else {
-      PromptSetup.lang = 'en'
-    }
+    PromptSetup.lang = lang === 'zh' ? 'zh-Hans' : 'en'
   },
   delCustomPrompt(item: PromptItem) {
     const index = PromptSetup.customPrompts.findIndex((f) => f.id === item.id)
@@ -89,51 +91,9 @@ export const PromptSetup = reactive<PromptSetupType>({
 export const Setup = () => {
   const poperShow = ref<boolean | null>(null)
   PromptSetup.init()
-  const fetchLangs = () => {
-    if (PromptSetup.langs.length > 0) {
-      return
-    }
-    const cache = StorageGet('fetchVerion-ai-lang')
-    if (cache) {
-      console.log('fetchLangs cache: ', cache)
-      PromptSetup.langs = reactive(cache)
-      return
-    }
-    IPC.send('app-fork:ai', 'allLang').then((key: string, res: any) => {
-      IPC.off(key)
-      const list = res?.data ?? []
-      PromptSetup.langs = reactive(list)
-      if (list.length > 0) {
-        StorageSet('fetchVerion-ai-lang', list, 12 * 60 * 60)
-      }
-    })
-  }
-
-  const fetchPrompts = () => {
-    if (PromptSetup.prompts.length > 0) {
-      return
-    }
-    const cache = StorageGet('fetchVerion-ai-prompt')
-    if (cache) {
-      PromptSetup.prompts = reactive(cache)
-      return
-    }
-    IPC.send('app-fork:ai', 'allPrompt').then((key: string, res: any) => {
-      IPC.off(key)
-      const list = res?.data ?? []
-      PromptSetup.prompts = reactive(list)
-      if (list.length > 0) {
-        StorageSet('fetchVerion-ai-prompt', list, 12 * 60 * 60)
-      }
-    })
-  }
-
-  fetchLangs()
-  fetchPrompts()
 
   const onPoperShow = () => {
-    fetchLangs()
-    fetchPrompts()
+    PromptSetup.init()
   }
 
   const onPoperHide = () => {
@@ -141,7 +101,7 @@ export const Setup = () => {
   }
 
   const promptList = computed(() => {
-    return PromptSetup.prompts.filter((p) => p.lang === PromptSetup.lang).reverse()
+    return PromptSetup.prompts.filter((p) => p.lang === PromptSetup.lang)
   })
 
   let EditVM: any
@@ -161,9 +121,6 @@ export const Setup = () => {
   const usePrompt = (item: PromptItem) => {
     AISetup.updateCurrentChatPrompt(item)
     poperShow.value = false
-    nextTick(() => {
-      poperShow.value = null
-    })
   }
 
   watch(() => PromptSetup.lang, PromptSetup.save)

@@ -13,7 +13,7 @@
   const store = AppStore()
   const value = computed({
     get() {
-      return store?.config?.setup?.showTool ?? true
+      return store?.config?.setup?.showTool ?? false
     },
     set(v) {
       store.config.setup.showTool = v

@@ -1373,6 +1373,21 @@ datadir=${dataDir}`
     }
   }
 
+  listDatabases(version: SoftInstalled) {
+    return new ForkPromise(async (resolve, reject) => {
+      let connection: Connection | undefined
+      try {
+        connection = await this.agentConnection(version)
+        const [rows] = await connection.query('SHOW DATABASES')
+        resolve({ databases: (rows as any[]).map((row) => Object.values(row)[0]) })
+      } catch (error) {
+        reject(error)
+      } finally {
+        await connection?.end().catch(() => undefined)
+      }
+    })
+  }
+
   createDatabase(version: SoftInstalled, database: string) {
     return new ForkPromise(async (resolve, reject) => {
       if (!/^[A-Za-z0-9_]+$/.test(database)) {
