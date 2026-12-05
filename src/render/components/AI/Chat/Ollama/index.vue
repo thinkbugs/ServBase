@@ -25,7 +25,11 @@
       <template v-for="(item, _index) in chatList" :key="_index">
         <div
           class="cell relative"
-          :class="{ user: item.role === 'user', ai: ['assistant', 'system'].includes(item.role) }"
+          :class="{
+            user: item.role === 'user',
+            ai: ['assistant', 'system'].includes(item.role),
+            'cell--action': !!item.action
+          }"
         >
           <div class="icon">
             <template v-if="item.role === 'assistant'">
@@ -38,7 +42,10 @@
               <User />
             </template>
           </div>
-          <div class="content group relative">
+          <div
+            class="content group relative"
+            :class="{ 'content--action': !!item.action }"
+          >
             <AgentConfirm v-if="item.action === 'AgentToolConfirm'" :item="item" />
             <AgentToolStatus v-else-if="item.action === 'AgentToolStatus'" :item="item" />
             <template v-if="item.images && item.images.length > 0">
@@ -133,7 +140,9 @@
   />
   <div v-if="currentChat" ref="input" class="app-ai-tool">
     <el-dropdown trigger="click" class="app-ai-model" @command="onModelCommand">
-      <el-button size="small" round>{{ modelLabel }}</el-button>
+      <el-button size="small" circle class="app-ai-model__trigger" :title="modelLabel">
+        {{ modelInitial }}
+      </el-button>
       <template #dropdown>
         <el-dropdown-menu>
           <el-dropdown-item command="ollama">
@@ -157,7 +166,7 @@
       :rows="1"
       :autofocus="true"
       :clearable="true"
-      :placeholder="I18nT('ai.enterTips').trim()"
+      :placeholder="placeholderText"
       @keydown.stop="onKeyDown"
     ></el-input>
     <el-tooltip :content="I18nT('ai.docTips')" placement="top" :teleported="false">
@@ -279,6 +288,10 @@
 
   const { switchModel } = Setup()
 
+  const placeholderText = computed(() =>
+    appStore.config.setup.lang === 'zh' ? '输入消息' : 'Type a message'
+  )
+
   const modelTarget = computed(() => {
     const chat: any = currentChat.value
     return chat?.kind === 'provider' ? `provider:${chat.providerId}` : 'ollama'
@@ -290,6 +303,12 @@
       return `${chat.providerName || '云端模型'}${chat.model ? ` · ${chat.model}` : ''}`
     }
     return `本地 Ollama${AISetup.ollamaServer.model ? ` · ${AISetup.ollamaServer.model}` : ''}`
+  })
+
+  const modelInitial = computed(() => {
+    const chat: any = currentChat.value
+    const name = chat?.kind === 'provider' ? chat.providerName : 'Ollama'
+    return String(name || 'M').trim().charAt(0).toUpperCase()
   })
 
   const onModelCommand = (target: string) => {

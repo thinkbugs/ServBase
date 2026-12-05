@@ -169,7 +169,9 @@ export const AGENT_TOOLS: AgentToolSchema[] = [
         properties: {
           domain: { type: 'string', description: '站点域名，如 myshop.test' },
           root: { type: 'string', description: '站点根目录绝对路径' },
-          phpVersion: { type: 'string', description: 'PHP 版本号，可选，默认当前版本' }
+          phpVersion: { type: 'string', description: 'PHP 版本号，可选' },
+          port: { type: 'number', description: '反向代理目标端口（Node/Python/Go 等项目）' },
+          kind: { type: 'string', enum: ['php', 'proxy'], description: 'php 直接运行或 proxy 反向代理' }
         },
         required: ['domain', 'root']
       }
@@ -338,7 +340,9 @@ export const describeToolCall = (call: AgentToolCall): string => {
     case 'stop_service':
       return `停止服务 ${args.module}${args.version ? ` ${args.version}` : ''}`
     case 'create_site':
-      return `创建站点 ${args.domain}（根目录 ${args.root}）`
+      return args.kind === 'proxy' || args.port
+        ? `创建反向代理站点 ${args.domain} → 127.0.0.1:${args.port || 3000}`
+        : `创建站点 ${args.domain}（根目录 ${args.root}）`
     case 'delete_site':
       return `删除站点 ${args.domain}（移除 hosts 与 vhost 配置）`
     case 'install_module':
@@ -479,16 +483,30 @@ export const executeTool = async (
         host.name = domain
         host.alias = ''
         host.root = root
+        const proxyPort = Number(args.port) || 0
+        const isProxy = args.kind === 'proxy' || (!!proxyPort && !args.phpVersion)
         host.type = 'php'
         if (php) {
           host.phpVersion = php.num
           host.phpVersionFull = php.version
         }
+        if (isProxy && proxyPort > 0) {
+          host.reverseProxy = [{ path: '/', url: `http://127.0.0.1:${proxyPort}` }]
+          host.nginx.rewrite = ''
+        }
         const result = await handleHost(host, 'add', undefined, false)
         if (result !== true) throw new Error(String(result))
         return {
-          summary: `创建站点 ${domain}`,
-          content: JSON.stringify({ ok: true, domain, root, php: php?.version ?? '' })
+          summary: isProxy
+            ? `创建反向代理站点 ${domain} → 127.0.0.1:${proxyPort}`
+            : `创建站点 ${domain}`,
+          content: JSON.stringify({
+            ok: true,
+            domain,
+            root,
+            php: php?.version ?? '',
+            proxy: isProxy ? `http://127.0.0.1:${proxyPort}` : ''
+          })
         }
       }
       case 'delete_site': {

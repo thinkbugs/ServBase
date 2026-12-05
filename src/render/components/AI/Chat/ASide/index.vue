@@ -1,7 +1,7 @@
 <template>
   <div
     ref="aside"
-    class="pt-[1px] pr-[1px] w-64 flex-shrink-0 h-full overflow-hidden dark:pt-0 dark:pr-0"
+    class="ai-side pt-[1px] pr-[1px] w-64 flex-shrink-0 h-full overflow-hidden dark:pt-0 dark:pr-0"
   >
     <div class="h-full overflow-hidden bg-white dark:bg-slate-900">
       <el-scrollbar>
@@ -18,27 +18,8 @@
             </el-button>
           </div>
 
-          <div v-if="AISetup.providers.length" class="provider-section">
-            <div class="provider-section__list">
-              <div
-                v-for="provider in AISetup.providers"
-                :key="provider.id"
-                class="provider-section__item"
-                @click.stop="startProviderChat(provider)"
-              >
-                <span class="name">{{ provider.name }}</span>
-                <span class="model">{{ provider.model }}</span>
-                <yb-icon
-                  class="chat-icon"
-                  :svg="import('@/svg/chat-new.svg?raw')"
-                  width="14"
-                  height="14"
-                />
-              </div>
-            </div>
-          </div>
           <div class="px-2 dark:text-[#ffffffb2]">
-            <template v-for="citem in AISetup.modelChatList" :key="citem.id">
+            <template v-for="citem in visibleChats" :key="citem.id">
               <div
                 class="p-2 cursor-pointer relative rounded-[12px] overflow-hidden model-chat-list"
                 :class="{
@@ -92,12 +73,18 @@
   </div>
 </template>
 <script lang="ts" setup>
-  import { ref } from 'vue'
+  import { computed, ref } from 'vue'
   import { AISetup, Setup } from '@/components/AI/setup'
   import { CopyDocument, Delete, Edit } from '@element-plus/icons-vue'
   import { I18nT } from '@lang/index'
 
   const aside = ref<HTMLElement>()
+
+  const visibleChats = computed(() =>
+    AISetup.modelChatList.filter(
+      (chat) => chat.id === AISetup.tab || (chat.chatList?.length ?? 0) > 0
+    )
+  )
 
   const {
     toChat,
@@ -313,5 +300,32 @@
     .ai-side-top__new {
       color: var(--sb-accent);
     }
+  }
+</style>
+
+<style lang="scss">
+  .ai-side > div {
+    background: #f7f7f7 !important;
+    border-right: 1px solid #e5e5e5;
+  }
+
+  .ai-side .model-chat-list {
+    color: #1f2329;
+  }
+
+  .ai-side .model-chat-list.active {
+    background: #e6e6e6;
+  }
+
+  .ai-side .model-chat-list:not(.active):hover {
+    background: #ededed;
+  }
+
+  .ai-side .ai-side-top {
+    padding: 0 4px;
+  }
+
+  .ai-side .ai-side-top__new {
+    color: #3f4a5a;
   }
 </style>

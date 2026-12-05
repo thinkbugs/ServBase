@@ -66,7 +66,7 @@ const systemPrompt = () => `你是 ServBase 的开发环境智能体，负责在
 6. 工具返回的 versions 非空即表示已安装，禁止重复安装；用户明确要求创建站点且环境已有 PHP/Nginx 时，直接调用 create_site 发起确认，不要先让用户再确认一次。
 
 内置技能：
-- 项目配置：scan_project → get_environment → 缺口安装 install_module → start_service → create_site → diagnose_site 验证。
+- 项目配置：scan_project → get_environment → 缺口安装 install_module → start_service → 创建站点 → diagnose_site 验证。PHP 项目用 create_site(kind=php)；Node/Python/Go 等需要反向代理的项目用 create_site(kind=proxy, port=扫描出的端口)。
 - 502/站点异常：diagnose_site → 若 PHP 未运行则 start_service php → 再诊断；若 Web 服务器未运行则启动对应服务。
 - 数据库：仅在用户明确要求时 create_database / import_sql，并先确认服务已运行。
 

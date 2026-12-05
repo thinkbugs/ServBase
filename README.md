@@ -51,6 +51,8 @@ ServBase 是面向 Windows 的本地全栈开发环境管理器：把 Web 服务
 
 ## AI 智能体
 
+![ServBase Agent 会话](docs/screenshots/ai-agent.png)
+
 左侧是会话列表，底部可随时切换本地 Ollama 或云端模型；同一会话保留上下文。
 
 - **读环境**：站点、已安装模块、服务状态、项目扫描、站点诊断、启动日志
