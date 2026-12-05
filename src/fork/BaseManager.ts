@@ -64,6 +64,8 @@ class BaseManager {
   Qdrant: any
   CloudflareTunnel: any
   Cloudflared: any
+  Frp: any
+  Ngrok: any
   OpenClaw: any
   Hermes: any
   N8N: any
@@ -611,6 +613,18 @@ class BaseManager {
         this.Cloudflared = res.default
       }
       doRun(this.Cloudflared)
+    } else if (module === 'frp') {
+      if (!this.Frp) {
+        const res = await import('./module/Frp')
+        this.Frp = res.default
+      }
+      doRun(this.Frp)
+    } else if (module === 'ngrok') {
+      if (!this.Ngrok) {
+        const res = await import('./module/Ngrok')
+        this.Ngrok = res.default
+      }
+      doRun(this.Ngrok)
     } else if (module === 'openclaw') {
       if (!this.OpenClaw) {
         const res = await import('./module/OpenClaw')

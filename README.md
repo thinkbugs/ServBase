@@ -26,6 +26,7 @@ ServBase 是面向 Windows 的本地全栈开发环境管理器：把 Web 服务
 - **服务与站点**：Nginx / PHP / Node.js / Python / Java / Go、MySQL / PostgreSQL / MongoDB / Redis 等按需安装，多版本并存
 - **AI 项目分析**：发送项目目录，自动识别框架、包管理器、端口与依赖，生成可执行的服务配置清单
 - **插件市场**：官方与第三方插件源，持续扩展 Kafka、SQL Server、OpenSearch、llama.cpp 等模块
+- **内网穿透**：Cloudflare Tunnel、FRP、Ngrok，支持版本安装、配置文件编辑、一键启停与日志
 - **免费开源**：BSD 3-Clause，更新通过 GitHub Releases 分发
 
 ## 界面
@@ -43,7 +44,7 @@ ServBase 是面向 Windows 的本地全栈开发环境管理器：把 Web 服务
 | 数据库 | MySQL、MariaDB、PostgreSQL、MongoDB、ClickHouse、Neo4j |
 | 缓存 & 消息 | Redis、Memcached、RabbitMQ、etcd |
 | 搜索 & 向量 | Elasticsearch、Meilisearch、Typesense、Qdrant |
-| 对象存储 & 网络 | MinIO、RustFS、Cloudflare Tunnel、DNS、FTP、Mailpit、mkcert |
+| 对象存储 & 网络 | MinIO、RustFS、内网穿透（Cloudflare Tunnel / FRP / Ngrok）、DNS、FTP、Mailpit、mkcert |
 
 插件市场还可继续扩展 Kafka、SQL Server、达梦、MySQL Cluster、llama.cpp、命令快捷方式等模块。
 

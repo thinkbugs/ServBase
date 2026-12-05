@@ -14,7 +14,7 @@
   "objectStorage": "对象存储",
   "appExit": "停止所有已启动的服务并退出FlyEnv",
   "groupStart": "一键启动所有显示在面板上的可用服务",
-  "networkTunnel": "网络隧道",
+  "networkTunnel": "内网穿透",
   "cacheAndQueue": "缓存&消息队列",
   "serviceGovernance": "服务治理",
   "other": "其他",

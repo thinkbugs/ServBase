@@ -91,6 +91,8 @@ export enum AppModuleEnum {
   qdrant = 'qdrant',
   'cloudflare-tunnel' = 'cloudflare-tunnel',
   cloudflared = 'cloudflared',
+  frp = 'frp',
+  ngrok = 'ngrok',
   openclaw = 'openclaw',
   hermes = 'hermes',
   n8n = 'n8n',

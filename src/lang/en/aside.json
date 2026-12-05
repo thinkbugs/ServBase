@@ -14,7 +14,7 @@
   "objectStorage": "Object Storage",
   "appExit": "Stop all running services and exit FlyEnv",
   "groupStart": "One-click start all available services displayed on the panel",
-  "networkTunnel": "Network Tunnel",
+  "networkTunnel": "Tunneling",
   "cacheAndQueue": "Cache & Message Queue",
   "serviceGovernance": "Service Governance",
   "other": "Other",
