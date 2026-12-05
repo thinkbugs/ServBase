@@ -51,7 +51,7 @@ export const fetchVerion = (typeFlag: AllAppModule): Promise<OnlineVersionItem[]
   return new Promise(async (resolve) => {
     const useCache = typeFlag !== 'flutter'
     // Java v2 uses the platform-specific JDK binary path, including Linux bin/java.
-    const cacheKey = `fetchVerion-${typeFlag}${typeFlag === 'java' ? '-v2' : ''}`
+    const cacheKey = `fetchVerion-${typeFlag}${typeFlag === 'java' ? '-v2' : ''}-${window.Server?.APPVersion ?? ''}`
     let saved: any = localStorage.getItem(cacheKey)
     if (saved && useCache) {
       saved = JSON.parse(saved)

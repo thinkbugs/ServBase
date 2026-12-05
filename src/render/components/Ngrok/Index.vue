@@ -5,6 +5,14 @@
         <el-radio-button :label="item" :value="_index"></el-radio-button>
       </template>
     </el-radio-group>
+    <el-alert
+      v-if="tab === 1"
+      class="mb-3"
+      type="info"
+      :closable="false"
+      show-icon
+      title="官方 CDN 在部分网络可能无法访问。可手动下载 ngrok.exe，点击版本管理右上角「+」添加其目录；或在设置 → 代理中启用代理后重试。"
+    />
     <div class="main-block">
       <Service
         v-if="tab === 0"

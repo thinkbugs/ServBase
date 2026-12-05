@@ -63,6 +63,7 @@ export class ModuleStaticItem implements OnlineVersionItem {
               module.staticDowing = module.staticDowing.filter(
                 (s) => s.url !== this.url && s.bin !== this.bin
               )
+              MessageError(res?.msg ?? '下载失败，请检查网络或代理后重试')
               resolve(false)
             }
           }

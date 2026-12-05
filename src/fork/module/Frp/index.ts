@@ -135,7 +135,9 @@ remotePort = 6000
             const asset = (release?.assets ?? []).find((item: any) =>
               /windows_amd64\.zip$/i.test(String(item?.name ?? ''))
             )
-            return asset?.browser_download_url ? { version, url: asset.browser_download_url } : null
+            return asset?.browser_download_url
+              ? { version, url: `https://ghfast.top/${asset.browser_download_url}` }
+              : null
           })
           .filter(Boolean) as Array<{ version: string; url: string }>
         if (list.length) {
@@ -147,7 +149,7 @@ remotePort = 6000
         build(
           FALLBACK_VERSIONS.map((version) => ({
             version,
-            url: `https://github.com/fatedier/frp/releases/download/v${version}/frp_${version}_windows_amd64.zip`
+            url: `https://ghfast.top/https://github.com/fatedier/frp/releases/download/v${version}/frp_${version}_windows_amd64.zip`
           }))
         )
       }
